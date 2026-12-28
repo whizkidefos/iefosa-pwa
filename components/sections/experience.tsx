@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from 'framer-motion';
 import { ExperienceCard } from '@/components/ui/experience-card';
 import { Timeline } from '@/components/ui/timeline';
 

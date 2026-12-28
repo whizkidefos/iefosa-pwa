@@ -2,24 +2,19 @@ import { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Efosa - AI Software Engineer',
+    id: '/',
+    name: 'Efosa Igbinehi — AI & Software Engineer',
     short_name: 'Efosa',
-    description: 'Portfolio of Efosa - AI Software Engineer specializing in modern web technologies and artificial intelligence.',
+    description: 'Freelance AI and software engineering portfolio, projects and articles.',
     start_url: '/',
+    scope: '/',
     display: 'standalone',
-    background_color: '#000000',
-    theme_color: '#000000',
+    background_color: '#09090b',
+    theme_color: '#09090b',
     icons: [
-      {
-        src: '/icon',
-        sizes: '32x32',
-        type: 'image/png',
-      },
-      {
-        src: '/apple-icon',
-        sizes: '180x180',
-        type: 'image/png',
-      }
+      { src: '/pwa-icon/192', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-icon/512', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-icon/512', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
 }

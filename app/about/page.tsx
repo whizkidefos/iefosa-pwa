@@ -1,22 +1,18 @@
-"use client";
-
-import { Canvas } from '@react-three/fiber';
-import { motion } from 'framer-motion';
+import type { Metadata } from 'next';
 import { TechStack } from '@/components/sections/tech-stack';
 import { AboutHero } from '@/components/sections/about-hero';
 import { Journey } from '@/components/sections/journey';
-import { FloatingMolecule } from '@/components/three/floating-molecule';
+import { DecorativeScene } from '@/components/three/decorative-scene';
 import Footer from '@/components/sections/footer';
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = pageMetadata('About Efosa — AI & Software Engineer', 'Meet Efosa Igbinehi, a Manchester-based AI and software engineer. Explore my experience, technical skills and approach to building useful software.', '/about');
 
 export default function AboutPage() {
   return (
-    <main className="min-h-screen pt-16">
+    <main id="main-content" className="min-h-screen pt-16">
       <section className="min-h-[calc(100vh-4rem)] relative overflow-hidden">
-        <div className="absolute inset-0">
-          <Canvas camera={{ position: [0, 0, 5] }}>
-            <FloatingMolecule />
-          </Canvas>
-        </div>
+        <DecorativeScene variant="molecule" />
         <AboutHero />
       </section>
       <TechStack />

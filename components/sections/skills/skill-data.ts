@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, Code2, Network, Cpu, Database, Smartphone, Cloud, Bot, FileCode } from 'lucide-react';
+import { Brain, Code2, Network, Smartphone, Cloud, Bot } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 interface Skill {

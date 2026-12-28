@@ -1,4 +1,4 @@
-require('dotenv').config({ path: '.env' });
+require('dotenv').config({ path: ['.env.local', '.env'] });
 
 const fs = require('fs');
 const path = require('path');
@@ -51,17 +51,21 @@ async function main() {
   try {
     user = await auth.getUserByEmail(email);
     console.log('User already exists:', user.uid);
-  } catch {
+  } catch (error) {
+    if (error.code !== 'auth/user-not-found') throw error;
+    if (password.length < 12) throw new Error('Use an initial password of at least 12 characters.');
     user = await auth.createUser({ email, password });
     console.log('Created superuser:', user.uid);
   }
 
-  await auth.setCustomUserClaims(user.uid, { admin: true });
-  await db.collection('users').doc(user.uid).set(
+  await auth.setCustomUserClaims(user.uid, { ...user.customClaims, admin: true });
+  const profile = db.collection('users').doc(user.uid);
+  const existing = await profile.get();
+  await profile.set(
     {
       email,
       role: 'admin',
-      createdAt: new Date().toISOString(),
+      ...(!existing.exists ? { createdAt: new Date().toISOString() } : {}),
       updatedAt: new Date().toISOString(),
     },
     { merge: true }

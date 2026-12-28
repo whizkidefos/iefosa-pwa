@@ -1,20 +1,17 @@
-"use client";
-
-import { Canvas } from '@react-three/fiber';
+import type { Metadata } from 'next';
+import { DecorativeScene } from '@/components/three/decorative-scene';
+import { pageMetadata } from '@/lib/seo';
 import { ContactForm } from '@/components/sections/contact-form';
 import { ContactHero } from '@/components/sections/contact-hero';
-import { FloatingParticles } from '@/components/three/floating-particles';
 import Footer from '@/components/sections/footer';
+
+export const metadata: Metadata = pageMetadata('Hire a Freelance AI & Software Engineer', 'Discuss your next web application, AI integration or cloud project with Efosa Igbinehi. Based in Manchester, UK and available for remote collaboration.', '/contact');
 
 export default function ContactPage() {
   return (
-    <main className="min-h-screen">
+    <main id="main-content" className="min-h-screen">
       <section className="min-h-[40vh] relative overflow-hidden pt-32">
-        <div className="absolute inset-0">
-          <Canvas camera={{ position: [0, 0, 5] }}>
-            <FloatingParticles />
-          </Canvas>
-        </div>
+        <DecorativeScene variant="particles" />
         <ContactHero />
       </section>
       
@@ -26,7 +23,7 @@ export default function ContactPage() {
               <div>
                 <h3 className="text-2xl font-semibold mb-4">Get in Touch</h3>
                 <p className="text-muted-foreground">
-                  Have a project in mind? Let's discuss how we can work together to bring your ideas to life.
+                  Have a project in mind? Let&apos;s discuss how we can work together to bring your ideas to life.
                 </p>
               </div>
               

@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from 'framer-motion';
 import { SocialLinks } from '@/components/ui/social-links';
 import { FooterNav } from '@/components/ui/footer-nav';
 
@@ -12,7 +11,7 @@ export default function Footer() {
           <div>
             <h3 className="text-2xl font-bold mb-4">Efosa Igbinehi</h3>
             <p className="text-muted-foreground">
-              AI Software Engineer crafting intelligent solutions for tomorrow's challenges.
+              AI Software Engineer crafting intelligent solutions for tomorrow&apos;s challenges.
             </p>
           </div>
           <FooterNav />

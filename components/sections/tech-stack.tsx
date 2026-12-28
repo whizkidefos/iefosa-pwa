@@ -3,11 +3,6 @@
 import { motion } from 'framer-motion';
 import { TechCard } from '@/components/ui/tech-card';
 
-interface TechItem {
-  name: string;
-  icon?: string;
-}
-
 const technologies = [
   {
     category: "Languages",

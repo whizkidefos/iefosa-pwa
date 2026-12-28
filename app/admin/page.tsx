@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/lib/firebase/auth';
+import { hasFirebaseConfiguration } from '@/lib/firebase/client';
+import { postSchema, projectSchema } from '@/lib/validation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -9,763 +12,254 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, LogOut, Plus, Trash2, Pencil, Eye, Reply } from 'lucide-react';
+import { Loader2, LogOut, Plus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
 import { Post, Project, Message, MailDoc } from '@/lib/types';
-import {
-  getAdminPosts,
-  createAdminPost,
-  updateAdminPost,
-  deleteAdminPost,
-  getAdminProjects,
-  createAdminProject,
-  updateAdminProject,
-  deleteAdminProject,
-  getAdminMessages,
-  markAdminMessageRead,
-  deleteAdminMessage,
-  getAdminMail,
-  uploadImage,
-} from '@/lib/firebase/admin-client-services';
+import { getAdminPosts, createAdminPost, updateAdminPost, deleteAdminPost, getAdminProjects, createAdminProject, updateAdminProject, deleteAdminProject, getAdminMessages, markAdminMessageRead, deleteAdminMessage, getAdminMail, uploadImage } from '@/lib/firebase/admin-client-services';
 import { AnalyticsTab } from '@/components/admin/analytics-tab';
 import { MailLogTab } from '@/components/admin/mail-log-tab';
 import { ReplyDialog } from '@/components/admin/reply-dialog';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from 'recharts';
+import { ContentPreview } from '@/components/admin/content-preview';
 
-const emptyPost: Omit<Post, 'id' | 'createdAt' | 'updatedAt'> = {
-  slug: '',
-  title: '',
-  excerpt: '',
-  content: '',
-  contentType: 'html',
-  date: new Date().toISOString().split('T')[0],
-  image: '',
-  readTime: 5,
-  tags: [],
-  published: false,
-};
-
-const emptyProject: Omit<Project, 'id' | 'createdAt' | 'updatedAt'> = {
-  title: '',
-  description: '',
-  image: '',
-  tags: [],
-  link: '',
-  order: 0,
-  featured: false,
-};
+type PostForm = Omit<Post, 'id' | 'createdAt' | 'updatedAt'>;
+type ProjectForm = Omit<Project, 'id' | 'createdAt' | 'updatedAt'>;
+const newPost = (): PostForm => ({ slug: '', title: '', excerpt: '', content: '', contentType: 'markdown', date: new Date().toISOString().slice(0, 10), image: '', readTime: 5, tags: [], published: false });
+const newProject = (): ProjectForm => ({ title: '', description: '', image: '', tags: [], link: '', order: 0, featured: false });
+const splitTags = (value: string) => [...new Set(value.split(',').map((tag) => tag.trim()).filter(Boolean))];
+const errorText = (error: unknown) => error instanceof Error ? error.message : 'Please try again';
+const fetchAdminData = () => Promise.allSettled([getAdminPosts(), getAdminProjects(), getAdminMessages(), getAdminMail()]);
 
 export default function AdminPage() {
-  const { user, isAdmin, loading: authLoading, login, logout } = useAuth();
-
+  const { user, isAdmin, loading: authLoading, error: authError, login, logout } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [mail, setMail] = useState<MailDoc[]>([]);
-  const [replyTarget, setReplyTarget] = useState<Message | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('blog');
-
-  const [postOpen, setPostOpen] = useState(false);
-  const [editingPost, setEditingPost] = useState<Post | null>(null);
-  const [postForm, setPostForm] = useState(emptyPost);
-
-  const [projectOpen, setProjectOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<Project | null>(null);
-  const [projectForm, setProjectForm] = useState(emptyProject);
-
+  const [loadError, setLoadError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [postOpen, setPostOpen] = useState(false);
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
+  const [postForm, setPostForm] = useState<PostForm>(newPost);
+  const [postTags, setPostTags] = useState('');
+  const [projectOpen, setProjectOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [projectForm, setProjectForm] = useState<ProjectForm>(newProject);
+  const [projectTags, setProjectTags] = useState('');
+  const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
+  const [replyTarget, setReplyTarget] = useState<Message | null>(null);
+  const [preview, setPreview] = useState(false);
 
-  const loadData = async () => {
-    try {
-      const [p, pr, m, ml] = await Promise.all([
-        getAdminPosts(),
-        getAdminProjects(),
-        getAdminMessages(),
-        getAdminMail(),
-      ]);
-      setPosts(p);
-      setProjects(pr);
-      setMessages(m);
-      setMail(ml);
-    } catch (e) {
-      toast.error('Failed to load admin data');
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const applyData = useCallback((results: Awaited<ReturnType<typeof fetchAdminData>>) => {
+    setLoadError('');
+    if (results[0].status === 'fulfilled') setPosts(results[0].value); else setPosts([]);
+    if (results[1].status === 'fulfilled') setProjects(results[1].value); else setProjects([]);
+    if (results[2].status === 'fulfilled') setMessages(results[2].value); else setMessages([]);
+    if (results[3].status === 'fulfilled') setMail(results[3].value); else setMail([]);
+    if (results.some((result) => result.status === 'rejected')) setLoadError('Some data could not be loaded. Check Firebase rules and indexes, then refresh.');
+    setLoading(false);
+  }, []);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    applyData(await fetchAdminData());
+  }, [applyData]);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (user && isAdmin) {
-      setLoading(true);
-      loadData();
-    } else {
-      setLoading(false);
-    }
-  }, [user, isAdmin, authLoading]);
+    if (!user || !isAdmin) return;
+    let active = true;
+    void fetchAdminData().then((results) => { if (active) applyData(results); });
+    return () => { active = false; };
+  }, [user, isAdmin, applyData]);
 
-  const chartData = useMemo(() => {
-    const days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(Date.now() - (6 - i) * 24 * 60 * 60 * 1000);
-      return {
-        name: format(d, 'EEE'),
-        full: d.toISOString().split('T')[0],
-        count: 0,
-      };
-    });
-    messages.forEach((m) => {
-      if (!m.createdAt) return;
-      const mDate = new Date(m.createdAt).toISOString().split('T')[0];
-      const day = days.find((d) => d.full === mDate);
-      if (day) day.count++;
-    });
-    return days;
-  }, [messages]);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogin = async (event: FormEvent) => {
+    event.preventDefault();
     setLoginLoading(true);
     try {
-      await login(email, password);
-      toast.success('Signed in');
-    } catch (err) {
-      toast.error('Invalid email or password');
+      await login(email.trim(), password);
+      setPassword('');
+    } catch {
+      toast.error('Unable to sign in. Check your credentials and Firebase configuration.');
     } finally {
       setLoginLoading(false);
     }
   };
 
   const openPost = (post?: Post) => {
-    if (post) {
-      setEditingPost(post);
-      setPostForm({
-        ...post,
-        tags: post.tags || [],
-        contentType: post.contentType || 'html',
-      });
-    } else {
-      setEditingPost(null);
-      setPostForm(emptyPost);
-    }
+    setEditingPost(post || null);
+    setPostForm(post ? { ...post, contentType: post.contentType || 'html' } : newPost());
+    setPostTags((post?.tags || []).join(', '));
+    setPreview(false);
     setPostOpen(true);
   };
 
-  const savePost = async () => {
+  const savePost = async (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = postSchema.safeParse({ ...postForm, tags: splitTags(postTags) });
+    if (!parsed.success) { toast.error(`${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`); return; }
+    setSaving(true);
     try {
-      if (editingPost && editingPost.id) {
-        await updateAdminPost(editingPost.id, postForm);
-        toast.success('Post updated');
-      } else {
-        await createAdminPost(postForm);
-        toast.success('Post created');
-      }
+      if (editingPost?.id) await updateAdminPost(editingPost.id, parsed.data);
+      else await createAdminPost(parsed.data);
+      toast.success(parsed.data.published ? 'Post published' : 'Draft saved');
       setPostOpen(false);
-      loadData();
-    } catch (err) {
-      toast.error('Failed to save post');
-      console.error(err);
-    }
-  };
-
-  const removePost = async (id: string) => {
-    if (!window.confirm('Delete this post?')) return;
-    try {
-      await deleteAdminPost(id);
-      toast.success('Post deleted');
-      loadData();
-    } catch (err) {
-      toast.error('Failed to delete post');
+      await loadData();
+    } catch (error) {
+      toast.error(`Unable to save post: ${errorText(error)}`);
+    } finally {
+      setSaving(false);
     }
   };
 
   const openProject = (project?: Project) => {
-    if (project) {
-      setEditingProject(project);
-      setProjectForm({ ...project, tags: project.tags || [] });
-    } else {
-      setEditingProject(null);
-      setProjectForm(emptyProject);
-    }
+    setEditingProject(project || null);
+    setProjectForm(project || newProject());
+    setProjectTags((project?.tags || []).join(', '));
     setProjectOpen(true);
   };
 
-  const saveProject = async () => {
+  const saveProject = async (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = projectSchema.safeParse({ ...projectForm, tags: splitTags(projectTags) });
+    if (!parsed.success) { toast.error(`${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`); return; }
+    setSaving(true);
     try {
-      if (editingProject && editingProject.id) {
-        await updateAdminProject(editingProject.id, projectForm);
-        toast.success('Project updated');
-      } else {
-        await createAdminProject(projectForm);
-        toast.success('Project created');
-      }
+      if (editingProject?.id) await updateAdminProject(editingProject.id, parsed.data);
+      else await createAdminProject(parsed.data);
+      toast.success('Project saved');
       setProjectOpen(false);
-      loadData();
-    } catch (err) {
-      toast.error('Failed to save project');
-      console.error(err);
+      await loadData();
+    } catch (error) {
+      toast.error(`Unable to save project: ${errorText(error)}`);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const removeProject = async (id: string) => {
-    if (!window.confirm('Delete this project?')) return;
+  const remove = async (kind: 'post' | 'project' | 'message', id: string) => {
+    if (!window.confirm(`Permanently delete this ${kind}? This cannot be undone.`)) return;
+    setSaving(true);
     try {
-      await deleteAdminProject(id);
-      toast.success('Project deleted');
-      loadData();
-    } catch (err) {
-      toast.error('Failed to delete project');
+      await ({ post: deleteAdminPost, project: deleteAdminProject, message: deleteAdminMessage }[kind])(id);
+      if (kind === 'message') setSelectedMessage(null);
+      toast.success(`${kind} deleted`);
+      await loadData();
+    } catch (error) {
+      toast.error(`Unable to delete: ${errorText(error)}`);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const markRead = async (id: string) => {
+  const markRead = async (message: Message) => {
+    setSelectedMessage(message);
+    if (message.read || !message.id) return;
+    try { await markAdminMessageRead(message.id); await loadData(); }
+    catch { toast.error('Unable to mark message as read'); }
+  };
+
+  const upload = async (file: File | undefined, kind: 'posts' | 'projects') => {
+    if (!file) return;
+    setUploading(true);
     try {
-      await markAdminMessageRead(id);
-      loadData();
-    } catch (err) {
-      toast.error('Failed to mark as read');
-    }
+      const image = await uploadImage(file, kind);
+      if (kind === 'posts') setPostForm((form) => ({ ...form, image }));
+      else setProjectForm((form) => ({ ...form, image }));
+      toast.success('Image uploaded');
+    } catch (error) { toast.error(errorText(error)); }
+    finally { setUploading(false); }
   };
 
-  const removeMessage = async (id: string) => {
-    if (!window.confirm('Delete this message?')) return;
-    try {
-      await deleteAdminMessage(id);
-      toast.success('Message deleted');
-      loadData();
-    } catch (err) {
-      toast.error('Failed to delete message');
-    }
-  };
-
-  if (authLoading || loading) {
-    return (
-      <main className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-      </main>
-    );
-  }
-
-  if (!user) {
-    return (
-      <main className="min-h-screen flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle className="text-2xl">Admin Sign In</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loginLoading}>
-                {loginLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Sign In'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </main>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <main className="min-h-screen flex items-center justify-center p-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader>
-            <CardTitle className="text-2xl">Not Authorized</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground mb-4">This account is not an admin.</p>
-            <Button onClick={logout}>
-              <LogOut className="mr-2 h-4 w-4" /> Sign Out
-            </Button>
-          </CardContent>
-        </Card>
-      </main>
-    );
-  }
+  if (authLoading) return <main id="main-content" className="min-h-screen pt-32 flex justify-center"><Loader2 aria-label="Verifying session" className="h-8 w-8 animate-spin" /></main>;
+  if (!user || user.isAnonymous) return (
+    <main id="main-content" className="min-h-screen pt-32 px-4">
+      <Card className="max-w-md mx-auto"><CardHeader><CardTitle>Admin Sign In</CardTitle></CardHeader><CardContent>
+        {authError && <p role="alert" className="text-sm text-destructive mb-4">{authError}</p>}
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div><Label htmlFor="admin-email">Email</Label><Input id="admin-email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></div>
+          <div><Label htmlFor="admin-password">Password</Label><Input id="admin-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></div>
+          <Button type="submit" disabled={loginLoading || !hasFirebaseConfiguration} className="w-full">{loginLoading ? 'Signing in…' : 'Sign In'}</Button>
+        </form>
+      </CardContent></Card>
+    </main>
+  );
+  if (!isAdmin) return <main id="main-content" className="min-h-screen pt-32 text-center space-y-4"><h1 className="text-2xl">Admin access required</h1><p>This account does not have an admin claim.</p><Button onClick={() => void logout().catch(() => toast.error('Unable to sign out'))}>Sign Out</Button></main>;
 
   return (
-    <main className="min-h-screen pt-24 pb-12 px-4">
+    <main id="main-content" className="min-h-screen pt-24 pb-12 px-4">
       <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold">Admin Portal</h1>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-muted-foreground">{user.email}</span>
-            <Button variant="outline" size="sm" onClick={logout}>
-              <LogOut className="mr-2 h-4 w-4" /> Sign Out
-            </Button>
-          </div>
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div><h1 className="text-3xl font-bold">Admin Command Center</h1><p className="text-sm text-muted-foreground">{user.email}</p></div>
+          <div className="flex gap-2"><Button variant="outline" onClick={() => void loadData()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button><Button variant="outline" onClick={() => void logout().catch(() => toast.error('Unable to sign out'))}><LogOut className="mr-2 h-4 w-4" />Sign Out</Button></div>
+        </header>
+        {loadError && <p role="alert" className="rounded-lg border border-destructive p-4 text-destructive">{loadError}</p>}
+        {loading && <p role="status" className="text-sm">Refreshing content…</p>}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[['Posts', posts.length], ['Published', posts.filter((post) => post.published).length], ['Projects', projects.length], ['Unread messages', messages.filter((message) => !message.read).length]].map(([label, value]) => <Card key={label}><CardHeader className="pb-2"><CardTitle className="text-sm">{label}</CardTitle></CardHeader><CardContent className="text-3xl font-bold">{value}</CardContent></Card>)}
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Posts</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{posts.length}</div>
-              <p className="text-xs text-muted-foreground">{posts.filter((p) => p.published).length} published</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Projects</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{projects.length}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Messages</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{messages.length}</div>
-              <p className="text-xs text-muted-foreground">{messages.filter((m) => !m.read).length} unread</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Messages (7 days)</CardTitle>
-            </CardHeader>
-            <CardContent className="h-24">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="name" hide />
-                  <YAxis hide />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="currentColor" className="fill-primary" />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="blog">Blog</TabsTrigger>
-            <TabsTrigger value="projects">Projects</TabsTrigger>
-            <TabsTrigger value="messages">Messages</TabsTrigger>
-            <TabsTrigger value="mail">Mail Log</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="analytics">
-            <AnalyticsTab />
-          </TabsContent>
-
+        <Tabs defaultValue="blog">
+          <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="blog">Blog</TabsTrigger><TabsTrigger value="projects">Projects</TabsTrigger><TabsTrigger value="messages">Messages</TabsTrigger><TabsTrigger value="mail">Mail Log</TabsTrigger><TabsTrigger value="analytics">Analytics</TabsTrigger></TabsList>
           <TabsContent value="blog" className="space-y-4">
-            <div className="flex justify-end">
-              <Button onClick={() => openPost()}>
-                <Plus className="mr-2 h-4 w-4" /> Add Post
-              </Button>
-            </div>
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Title</TableHead>
-                    <TableHead>Slug</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {posts.map((post) => (
-                    <TableRow key={post.id}>
-                      <TableCell className="font-medium">{post.title}</TableCell>
-                      <TableCell>{post.slug}</TableCell>
-                      <TableCell>{format(new Date(post.date), 'MMM d, yyyy')}</TableCell>
-                      <TableCell>
-                        <Badge variant={post.published ? 'default' : 'secondary'}>
-                          {post.published ? 'Published' : 'Draft'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right space-x-2">
-                        <Button size="icon" variant="ghost" onClick={() => openPost(post)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button size="icon" variant="ghost" onClick={() => removePost(post.id!)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
+            <div className="flex justify-end"><Button onClick={() => openPost()}><Plus className="mr-2 h-4 w-4" />Add Post</Button></div>
+            <Card><Table><TableHeader><TableRow><TableHead>Title</TableHead><TableHead>URL</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
+              {posts.map((post) => <TableRow key={post.id}><TableCell>{post.title}</TableCell><TableCell>{post.slug}</TableCell><TableCell><Badge variant={post.published ? 'default' : 'secondary'}>{post.published ? 'Published' : 'Draft'}</Badge></TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => openPost(post)}>Edit<span className="sr-only"> {post.title}</span></Button>{post.published && <Button variant="outline" size="sm" asChild><Link href={`/blog/${post.slug}`} target="_blank" rel="noopener noreferrer">View<span className="sr-only"> {post.title}</span></Link></Button>}<Button variant="destructive" size="sm" disabled={saving} onClick={() => void remove('post', post.id!)}>Delete<span className="sr-only"> {post.title}</span></Button></TableCell></TableRow>)}
+              {!posts.length && <TableRow><TableCell colSpan={4}>No posts loaded. Add a draft to get started.</TableCell></TableRow>}
+            </TableBody></Table></Card>
           </TabsContent>
-
           <TabsContent value="projects" className="space-y-4">
-            <div className="flex justify-end">
-              <Button onClick={() => openProject()}>
-                <Plus className="mr-2 h-4 w-4" /> Add Project
-              </Button>
-            </div>
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Title</TableHead>
-                    <TableHead>Link</TableHead>
-                    <TableHead>Featured</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {projects.map((project) => (
-                    <TableRow key={project.id}>
-                      <TableCell className="font-medium">{project.title}</TableCell>
-                      <TableCell className="max-w-xs truncate">{project.link}</TableCell>
-                      <TableCell>
-                        <Badge variant={project.featured ? 'default' : 'secondary'}>
-                          {project.featured ? 'Yes' : 'No'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right space-x-2">
-                        <Button size="icon" variant="ghost" onClick={() => openProject(project)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button size="icon" variant="ghost" onClick={() => removeProject(project.id!)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
+            <div className="flex justify-end"><Button onClick={() => openProject()}><Plus className="mr-2 h-4 w-4" />Add Project</Button></div>
+            <Card><Table><TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Order</TableHead><TableHead>Featured</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
+              {projects.map((project) => <TableRow key={project.id}><TableCell>{project.title}</TableCell><TableCell>{project.order}</TableCell><TableCell>{project.featured ? 'Yes' : 'No'}</TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => openProject(project)}>Edit<span className="sr-only"> {project.title}</span></Button><Button variant="destructive" size="sm" disabled={saving} onClick={() => void remove('project', project.id!)}>Delete<span className="sr-only"> {project.title}</span></Button></TableCell></TableRow>)}
+              {!projects.length && <TableRow><TableCell colSpan={4}>No projects loaded. Add one and mark it featured to show it on the homepage.</TableCell></TableRow>}
+            </TableBody></Table></Card>
           </TabsContent>
-
-          <TabsContent value="messages" className="space-y-4">
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Message</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {messages.map((msg) => (
-                    <TableRow key={msg.id} className={msg.read ? 'opacity-60' : undefined}>
-                      <TableCell className="font-medium">{msg.name}</TableCell>
-                      <TableCell>{msg.email}</TableCell>
-                      <TableCell className="max-w-md truncate">{msg.message}</TableCell>
-                      <TableCell>
-                        {msg.createdAt ? format(new Date(msg.createdAt), 'MMM d, yyyy h:mm a') : '-'}
-                      </TableCell>
-                      <TableCell className="text-right space-x-2">
-                        {msg.replied && <Badge variant="outline">Replied</Badge>}
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          title="Reply"
-                          onClick={() => setReplyTarget(msg)}
-                        >
-                          <Reply className="h-4 w-4" />
-                        </Button>
-                        {!msg.read && (
-                          <Button size="icon" variant="ghost" onClick={() => markRead(msg.id!)}>
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button size="icon" variant="ghost" onClick={() => removeMessage(msg.id!)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
-          </TabsContent>
-          <TabsContent value="mail">
-            <MailLogTab mail={mail} />
-          </TabsContent>
+          <TabsContent value="messages"><Card><Table><TableHeader><TableRow><TableHead>From</TableHead><TableHead>Message</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
+            {messages.map((message) => <TableRow key={message.id}><TableCell><p>{message.name}</p><p className="text-xs text-muted-foreground">{message.email}</p></TableCell><TableCell className="max-w-xs truncate">{message.message}</TableCell><TableCell>{message.replied ? 'Reply queued' : message.read ? 'Read' : 'Unread'}</TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => void markRead(message)}>Read<span className="sr-only"> message from {message.name}</span></Button><Button variant="outline" size="sm" onClick={() => setReplyTarget(message)}>Reply<span className="sr-only"> to {message.name}</span></Button></TableCell></TableRow>)}
+            {!messages.length && <TableRow><TableCell colSpan={4}>No messages loaded.</TableCell></TableRow>}
+          </TableBody></Table></Card></TabsContent>
+          <TabsContent value="mail"><p className="text-sm text-muted-foreground mb-4">Latest 100 queued emails. Refresh to check delivery progress.</p><MailLogTab mail={mail} /></TabsContent>
+          <TabsContent value="analytics"><AnalyticsTab /></TabsContent>
         </Tabs>
       </div>
-
-      {replyTarget && (
-        <ReplyDialog
-          message={replyTarget}
-          open={!!replyTarget}
-          onOpenChange={(o) => !o && setReplyTarget(null)}
-          onSent={loadData}
-        />
-      )}
-
+      {replyTarget && <ReplyDialog message={replyTarget} open onOpenChange={(open) => !open && setReplyTarget(null)} onSent={() => void loadData()} />}
+      <Dialog open={!!selectedMessage} onOpenChange={(open) => !open && setSelectedMessage(null)}><DialogContent><DialogHeader><DialogTitle>Message from {selectedMessage?.name}</DialogTitle><DialogDescription>{selectedMessage?.email}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap max-h-[50vh] overflow-auto">{selectedMessage?.message}</p><div className="flex justify-end gap-2"><Button disabled={saving} variant="destructive" onClick={() => selectedMessage?.id && void remove('message', selectedMessage.id)}>Delete Message</Button><Button onClick={() => { setReplyTarget(selectedMessage); setSelectedMessage(null); }}>Reply</Button></div></DialogContent></Dialog>
       {/* Post Dialog */}
-      <Dialog open={postOpen} onOpenChange={setPostOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingPost ? 'Edit Post' : 'New Post'}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="title">Title</Label>
-                <Input
-                  id="title"
-                  value={postForm.title}
-                  onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="slug">Slug</Label>
-                <Input
-                  id="slug"
-                  value={postForm.slug}
-                  onChange={(e) => setPostForm({ ...postForm, slug: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="excerpt">Excerpt</Label>
-              <Textarea
-                id="excerpt"
-                value={postForm.excerpt}
-                onChange={(e) => setPostForm({ ...postForm, excerpt: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="image">Image URL</Label>
-                <Input
-                  id="image"
-                  value={postForm.image}
-                  onChange={(e) => setPostForm({ ...postForm, image: e.target.value })}
-                />
-                <Input
-                  id="image-file"
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingImage}
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setUploadingImage(true);
-                    try {
-                      const url = await uploadImage(file, 'posts');
-                      setPostForm((prev) => ({ ...prev, image: url }));
-                      toast.success('Image uploaded');
-                    } catch (err) {
-                      toast.error('Image upload failed');
-                      console.error(err);
-                    } finally {
-                      setUploadingImage(false);
-                    }
-                  }}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="readTime">Read time (min)</Label>
-                <Input
-                  id="readTime"
-                  type="number"
-                  value={postForm.readTime}
-                  onChange={(e) => setPostForm({ ...postForm, readTime: Number(e.target.value) })}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="date">Date</Label>
-                <Input
-                  id="date"
-                  type="date"
-                  value={postForm.date}
-                  onChange={(e) => setPostForm({ ...postForm, date: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="tags">Tags (comma separated)</Label>
-                <Input
-                  id="tags"
-                  value={postForm.tags.join(', ')}
-                  onChange={(e) =>
-                    setPostForm({
-                      ...postForm,
-                      tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean),
-                    })
-                  }
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="content">Content (HTML)</Label>
-              <Textarea
-                id="content"
-                rows={8}
-                value={postForm.content}
-                onChange={(e) => setPostForm({ ...postForm, content: e.target.value })}
-              />
-            </div>
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="published"
-                checked={postForm.published}
-                onCheckedChange={(checked) => setPostForm({ ...postForm, published: checked })}
-              />
-              <Label htmlFor="published">Published</Label>
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <Button onClick={savePost}>Save Post</Button>
-          </div>
+      <Dialog open={postOpen} onOpenChange={(open) => { if (!saving && !uploading) setPostOpen(open); }}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{editingPost ? 'Edit Post' : 'New Post'}</DialogTitle><DialogDescription>Save as a draft or publish immediately. Existing slugs stay fixed to preserve links.</DialogDescription></DialogHeader>
+          <form onSubmit={savePost} className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-4"><div><Label htmlFor="post-title">Title</Label><Input id="post-title" required maxLength={160} value={postForm.title} onChange={(event) => setPostForm({ ...postForm, title: event.target.value })} /></div><div><Label htmlFor="post-slug">URL slug</Label><Input id="post-slug" required disabled={!!editingPost} placeholder="my-first-article" value={postForm.slug} onChange={(event) => setPostForm({ ...postForm, slug: event.target.value })} /></div></div>
+            <div><Label htmlFor="post-excerpt">Excerpt / SEO description</Label><Textarea id="post-excerpt" required maxLength={320} value={postForm.excerpt} onChange={(event) => setPostForm({ ...postForm, excerpt: event.target.value })} /></div>
+            <div><Label htmlFor="post-image">Image URL</Label><Input id="post-image" required value={postForm.image} onChange={(event) => setPostForm({ ...postForm, image: event.target.value })} /><Label htmlFor="post-file">Or upload an image (up to 5 MB)</Label><Input id="post-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0], 'posts')} /></div>
+            <div className="grid sm:grid-cols-2 gap-4"><div><Label htmlFor="post-date">Publication date</Label><Input id="post-date" type="date" required value={postForm.date} onChange={(event) => setPostForm({ ...postForm, date: event.target.value })} /></div><div><Label htmlFor="post-readtime">Read time (minutes)</Label><Input id="post-readtime" type="number" min={1} max={180} required value={postForm.readTime} onChange={(event) => setPostForm({ ...postForm, readTime: Number(event.target.value) })} /></div></div>
+            <div><Label htmlFor="post-tags">Tags (comma separated)</Label><Input id="post-tags" value={postTags} onChange={(event) => setPostTags(event.target.value)} /></div>
+            <div><Label htmlFor="post-format">Content format</Label><select id="post-format" className="block w-full rounded-md border bg-background p-2" value={postForm.contentType} onChange={(event) => setPostForm({ ...postForm, contentType: event.target.value as 'html' | 'markdown' })}><option value="markdown">Markdown</option><option value="html">HTML</option></select></div>
+            <div><Label htmlFor="post-content">Content</Label><Textarea id="post-content" required rows={12} value={postForm.content} onChange={(event) => setPostForm({ ...postForm, content: event.target.value })} /></div>
+            <div className="flex items-center gap-2"><Switch id="post-published" checked={postForm.published} onCheckedChange={(published) => setPostForm({ ...postForm, published })} /><Label htmlFor="post-published">Published (visible to everyone)</Label></div>
+            <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setPreview(!preview)}>{preview ? 'Hide Preview' : 'Preview Content'}</Button><Button type="submit" disabled={saving || uploading}>{saving ? 'Saving…' : postForm.published ? 'Save & Publish' : 'Save Draft'}</Button></div>
+            {preview && <ContentPreview content={postForm.content} type={postForm.contentType || 'html'} />}
+          </form>
         </DialogContent>
       </Dialog>
-
       {/* Project Dialog */}
-      <Dialog open={projectOpen} onOpenChange={setProjectOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingProject ? 'Edit Project' : 'New Project'}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="ptitle">Title</Label>
-              <Input
-                id="ptitle"
-                value={projectForm.title}
-                onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="pdesc">Description</Label>
-              <Textarea
-                id="pdesc"
-                value={projectForm.description}
-                onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="pimage">Image URL</Label>
-                <Input
-                  id="pimage"
-                  value={projectForm.image}
-                  onChange={(e) => setProjectForm({ ...projectForm, image: e.target.value })}
-                />
-                <Input
-                  id="pimage-file"
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingImage}
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setUploadingImage(true);
-                    try {
-                      const url = await uploadImage(file, 'projects');
-                      setProjectForm((prev) => ({ ...prev, image: url }));
-                      toast.success('Image uploaded');
-                    } catch (err) {
-                      toast.error('Image upload failed');
-                      console.error(err);
-                    } finally {
-                      setUploadingImage(false);
-                    }
-                  }}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="plink">Link</Label>
-                <Input
-                  id="plink"
-                  value={projectForm.link}
-                  onChange={(e) => setProjectForm({ ...projectForm, link: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="porder">Order</Label>
-                <Input
-                  id="porder"
-                  type="number"
-                  value={projectForm.order}
-                  onChange={(e) => setProjectForm({ ...projectForm, order: Number(e.target.value) })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="ptags">Tags (comma separated)</Label>
-                <Input
-                  id="ptags"
-                  value={projectForm.tags.join(', ')}
-                  onChange={(e) =>
-                    setProjectForm({
-                      ...projectForm,
-                      tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean),
-                    })
-                  }
-                />
-              </div>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="pfeatured"
-                checked={projectForm.featured}
-                onCheckedChange={(checked) => setProjectForm({ ...projectForm, featured: checked })}
-              />
-              <Label htmlFor="pfeatured">Featured</Label>
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <Button onClick={saveProject}>Save Project</Button>
-          </div>
+      <Dialog open={projectOpen} onOpenChange={(open) => { if (!saving && !uploading) setProjectOpen(open); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{editingProject ? 'Edit Project' : 'New Project'}</DialogTitle><DialogDescription>Projects are public. Featured projects appear on the homepage; lower order values appear first.</DialogDescription></DialogHeader>
+          <form onSubmit={saveProject} className="space-y-4">
+            <div><Label htmlFor="project-title">Title</Label><Input id="project-title" required maxLength={160} value={projectForm.title} onChange={(event) => setProjectForm({ ...projectForm, title: event.target.value })} /></div>
+            <div><Label htmlFor="project-description">Description</Label><Textarea id="project-description" required maxLength={2000} value={projectForm.description} onChange={(event) => setProjectForm({ ...projectForm, description: event.target.value })} /></div>
+            <div><Label htmlFor="project-image">Image URL</Label><Input id="project-image" required value={projectForm.image} onChange={(event) => setProjectForm({ ...projectForm, image: event.target.value })} /><Label htmlFor="project-file">Or upload an image (up to 5 MB)</Label><Input id="project-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0], 'projects')} /></div>
+            <div><Label htmlFor="project-link">Project URL</Label><Input id="project-link" type="url" required value={projectForm.link} onChange={(event) => setProjectForm({ ...projectForm, link: event.target.value })} /></div>
+            <div><Label htmlFor="project-tags">Tags (comma separated)</Label><Input id="project-tags" value={projectTags} onChange={(event) => setProjectTags(event.target.value)} /></div>
+            <div><Label htmlFor="project-order">Display order</Label><Input id="project-order" type="number" min={0} max={100000} value={projectForm.order} onChange={(event) => setProjectForm({ ...projectForm, order: Number(event.target.value) })} /></div>
+            <div className="flex items-center gap-2"><Switch id="project-featured" checked={projectForm.featured} onCheckedChange={(featured) => setProjectForm({ ...projectForm, featured })} /><Label htmlFor="project-featured">Featured on homepage</Label></div>
+            <div className="flex justify-end"><Button type="submit" disabled={saving || uploading}>{saving ? 'Saving…' : 'Save Project'}</Button></div>
+          </form>
         </DialogContent>
       </Dialog>
     </main>

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from 'framer-motion';
-import { Linkedin, Mail, X, GitBranch } from 'lucide-react';
+import { BriefcaseBusiness as Linkedin, Mail, X, GitBranch } from 'lucide-react';
 import { Button } from './button';
 import { useTheme } from 'next-themes';
 

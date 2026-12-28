@@ -122,7 +122,7 @@ export function AnalyticsTab() {
     );
   }
 
-  const t = data.totals?.totals?.[0]?.metricValues || [];
+  const t = data.totals?.rows?.[0]?.metricValues || data.totals?.totals?.[0]?.metricValues || [];
   const realtimeUsers = Number(
     data.realtime?.totals?.[0]?.metricValues?.[0]?.value ??
       data.realtime?.rows?.[0]?.metricValues?.[0]?.value ??

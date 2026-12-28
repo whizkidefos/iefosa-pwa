@@ -8,7 +8,7 @@ import { ArrowRight } from 'lucide-react';
 export function HeroCTA() {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, delay: 0.3 }}
       className="flex flex-col sm:flex-row sm:text-center gap-4 justify-center items-center mt-8"
@@ -21,7 +21,7 @@ export function HeroCTA() {
       </Link>
       <Link href="/contact">
         <Button size="lg" variant="outline" className="group">
-          Get in Touch
+          Discuss Your Project
           <ArrowRight className="ml-2 h-4 w-4 opacity-0 transition-all group-hover:opacity-100 group-hover:translate-x-1" />
         </Button>
       </Link>

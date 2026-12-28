@@ -1,26 +1,24 @@
 import { NextResponse } from 'next/server';
-import { messages } from '@/lib/firebase/admin-services';
+import { ContactError, readContactRequest, saveContactMessage, verifyCaptcha } from '@/lib/contact';
+
+export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    const { name, email, message } = await request.json();
-
-    if (!name || !email || !message) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    const origin = request.headers.get('origin');
+    if (origin && origin !== new URL(request.url).origin && origin !== (process.env.NEXT_PUBLIC_SITE_URL || 'https://iefosa.me')) {
+      return NextResponse.json({ error: 'Invalid origin' }, { status: 403 });
     }
-
-    const ref = await messages.add({
-      name,
-      email,
-      message,
-      read: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    });
-
-    return NextResponse.json({ id: ref.id, success: true });
+    const { name, email, message, website, captchaToken } = await readContactRequest(request);
+    if (website) return NextResponse.json({ success: true });
+    await verifyCaptcha(captchaToken);
+    await saveContactMessage({ name, email, message });
+    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Contact error:', error);
-    return NextResponse.json({ error: 'Failed to save message' }, { status: 500 });
+    if (error instanceof ContactError) {
+      return NextResponse.json({ error: error.message }, { status: error.status, headers: error.status === 429 ? { 'Retry-After': '900' } : {} });
+    }
+    console.error('Contact submission failed');
+    return NextResponse.json({ error: 'Unable to send your message. Please email me directly or try again later.' }, { status: 503 });
   }
 }

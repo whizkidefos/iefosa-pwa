@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, createContext, useContext, ReactNode } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, User } from 'firebase/auth';
-import { auth } from './client';
+import { onIdTokenChanged, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence, User } from 'firebase/auth';
+import { auth, hasFirebaseConfiguration } from './client';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   isAdmin: boolean;
+  error: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -16,24 +17,41 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(hasFirebaseConfiguration);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [error, setError] = useState<string | null>(hasFirebaseConfiguration ? null : 'Firebase is not configured. Set the NEXT_PUBLIC_FIREBASE variables and restart the app.');
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
-      if (u) {
-        const token = await u.getIdTokenResult(true);
-        setIsAdmin(!!token.claims.admin);
-      } else {
+    if (!hasFirebaseConfiguration) return;
+    let active = true;
+    const unsub = onIdTokenChanged(auth, async (u) => {
+      try {
+        const token = u ? await u.getIdTokenResult() : null;
+        if (!active) return;
+        setUser(u);
+        setIsAdmin(token?.claims.admin === true);
+        setError(null);
+      } catch {
+        if (!active) return;
+        setUser(null);
         setIsAdmin(false);
+        setError('Unable to verify your session. Please sign in again.');
+      } finally {
+        if (active) setLoading(false);
       }
+    }, () => {
+      if (!active) return;
+      setUser(null);
+      setIsAdmin(false);
+      setError('Authentication is unavailable. Please try again.');
       setLoading(false);
     });
-    return unsub;
+    return () => { active = false; unsub(); };
   }, []);
 
   const login = async (email: string, password: string) => {
+    if (!hasFirebaseConfiguration) throw new Error('Firebase is not configured');
+    await setPersistence(auth, browserSessionPersistence);
     await signInWithEmailAndPassword(auth, email, password);
   };
 
@@ -42,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isAdmin, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, isAdmin, error, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

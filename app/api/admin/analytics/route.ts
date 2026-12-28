@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { BetaAnalyticsDataClient } from '@google-analytics/data';
-import { adminAuth, serviceAccount } from '@/lib/firebase/admin';
+import { getAdminAuth, getServiceAccount } from '@/lib/firebase/admin';
 
 export const dynamic = 'force-dynamic';
 
 const propertyId = process.env.GA4_PROPERTY_ID;
 
 function getClient() {
+  const serviceAccount = getServiceAccount();
   return new BetaAnalyticsDataClient({
     credentials: {
       client_email: serviceAccount.clientEmail,
@@ -21,7 +22,12 @@ export async function GET(request: Request) {
     if (!token) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const decoded = await adminAuth.verifyIdToken(token);
+    let decoded;
+    try {
+      decoded = await getAdminAuth().verifyIdToken(token, true);
+    } catch {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     if (decoded.admin !== true) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

@@ -23,6 +23,7 @@ export function ProjectCard({ title, description, image, tags, link }: ProjectCa
           src={image}
           alt={title}
           fill
+          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
           className="object-cover transition-transform duration-300 group-hover:scale-110"
         />
       </div>
@@ -52,6 +53,7 @@ export function ProjectCard({ title, description, image, tags, link }: ProjectCa
             href={link}
             className="inline-flex items-center text-sm text-primary hover:text-primary/80 transition-colors"
             target="_blank"
+            rel="noopener noreferrer"
           >
             View Project
             <ArrowUpRight className="ml-1 h-4 w-4" />

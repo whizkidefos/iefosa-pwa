@@ -4,6 +4,10 @@ import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 
+export function hasAdminConfiguration() {
+  return !!(process.env.FIREBASE_SERVICE_ACCOUNT_KEY_BASE64 || process.env.FIREBASE_SERVICE_ACCOUNT_PATH || process.env.FIRESTORE_EMULATOR_HOST);
+}
+
 function loadServiceAccount(): Record<string, unknown> {
   const base64 = process.env.FIREBASE_SERVICE_ACCOUNT_KEY_BASE64;
   const filePath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
@@ -20,31 +24,27 @@ function loadServiceAccount(): Record<string, unknown> {
     }
   }
 
-  if (filePath) {
+  if (process.env.NODE_ENV !== 'production' && filePath) {
     const fullPath = resolve(process.cwd(), filePath);
     return JSON.parse(readFileSync(fullPath, 'utf8'));
   }
 
-  throw new Error(
-    'Missing Firebase service account. Set either FIREBASE_SERVICE_ACCOUNT_KEY_BASE64 or FIREBASE_SERVICE_ACCOUNT_PATH.'
-  );
+  throw new Error('Missing Firebase service account configuration.');
 }
 
-const raw = loadServiceAccount() as {
-  project_id?: string;
-  client_email?: string;
-  private_key?: string;
-};
+export function getServiceAccount() {
+  const raw = loadServiceAccount() as { project_id: string; client_email: string; private_key: string };
+  return { projectId: raw.project_id, clientEmail: raw.client_email, privateKey: raw.private_key };
+}
 
-export const serviceAccount = {
-  projectId: raw.project_id,
-  clientEmail: raw.client_email,
-  privateKey: raw.private_key,
-};
+function getAdminApp(): App {
+  const existing = getApps().find((app) => app.name === 'portfolio-admin');
+  if (existing) return existing;
+  if (process.env.FIRESTORE_EMULATOR_HOST) {
+    return initializeApp({ projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'demo-portfolio' }, 'portfolio-admin');
+  }
+  return initializeApp({ credential: cert(getServiceAccount()) }, 'portfolio-admin');
+}
 
-const app: App = getApps().length === 0
-  ? initializeApp({ credential: cert(serviceAccount) })
-  : getApps()[0];
-
-export const adminDb = getFirestore(app);
-export const adminAuth = getAuth(app);
+export const getAdminDb = () => getFirestore(getAdminApp());
+export const getAdminAuth = () => getAuth(getAdminApp());

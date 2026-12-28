@@ -2,100 +2,60 @@
 
 import { useEffect, useState } from 'react';
 import { Heart, Bookmark, Share2, Eye } from 'lucide-react';
+import { signInAnonymously } from 'firebase/auth';
+import { httpsCallable } from 'firebase/functions';
 import { Button } from '@/components/ui/button';
-import { rtdb } from '@/lib/firebase/client';
-import { ref, onValue, runTransaction, off } from 'firebase/database';
+import { auth, functions, hasFirebaseConfiguration } from '@/lib/firebase/client';
 import { toast } from 'sonner';
 
-interface ReactionButtonsProps {
-  postId: string;
+type Summary = { likes: number; bookmarks: number; views: number; shares: number; liked: boolean; bookmarked: boolean };
+type Reaction = { postId: string; action: 'view' | 'like' | 'bookmark' | 'share'; active?: boolean };
+let visitorSession: Promise<unknown> | null = null;
+
+async function react(data: Reaction) {
+  await auth.authStateReady();
+  if (!auth.currentUser) {
+    visitorSession ||= signInAnonymously(auth).catch((error) => { visitorSession = null; throw error; });
+    await visitorSession;
+  }
+  const result = await httpsCallable<Reaction, Summary>(functions, 'recordReaction')(data);
+  return result.data;
 }
 
-export function ReactionButtons({ postId }: ReactionButtonsProps) {
-  const [likes, setLikes] = useState(0);
-  const [bookmarks, setBookmarks] = useState(0);
-  const [views, setViews] = useState(0);
-  const [shares, setShares] = useState(0);
-  const [isLiked, setIsLiked] = useState(false);
-  const [isBookmarked, setIsBookmarked] = useState(false);
-
-  const postRef = ref(rtdb, `reactions/${postId}`);
+export function ReactionButtons({ postId }: { postId: string }) {
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [pending, setPending] = useState(false);
+  const [unavailable, setUnavailable] = useState(!hasFirebaseConfiguration);
 
   useEffect(() => {
-    const unsubscribe = onValue(postRef, (snapshot) => {
-      const data = snapshot.val() || {};
-      setLikes(data.likes || 0);
-      setBookmarks(data.bookmarks || 0);
-      setViews(data.views || 0);
-      setShares(data.shares || 0);
-    });
-
-    const viewsRef = ref(rtdb, `reactions/${postId}/views`);
-    runTransaction(viewsRef, (current) => (current || 0) + 1);
-
-    return () => off(postRef, 'value', unsubscribe as unknown as (a: unknown) => unknown);
+    if (!hasFirebaseConfiguration) return;
+    let active = true;
+    react({ postId, action: 'view' }).then((value) => { if (active) setSummary(value); }).catch(() => { if (active) setUnavailable(true); });
+    return () => { active = false; };
   }, [postId]);
 
-  const handleLike = () => {
-    const likesRef = ref(rtdb, `reactions/${postId}/likes`);
-    const change = isLiked ? -1 : 1;
-    runTransaction(likesRef, (current) => Math.max(0, (current || 0) + change));
-    setIsLiked(!isLiked);
-  };
-
-  const handleBookmark = () => {
-    const bookmarksRef = ref(rtdb, `reactions/${postId}/bookmarks`);
-    const change = isBookmarked ? -1 : 1;
-    runTransaction(bookmarksRef, (current) => Math.max(0, (current || 0) + change));
-    setIsBookmarked(!isBookmarked);
-  };
-
-  const handleShare = async () => {
+  const update = async (action: 'like' | 'bookmark' | 'share') => {
+    if (!summary || pending) return;
+    setPending(true);
     try {
-      await navigator.share({
-        title: document.title,
-        url: window.location.href,
-      });
-      const sharesRef = ref(rtdb, `reactions/${postId}/shares`);
-      runTransaction(sharesRef, (current) => (current || 0) + 1);
-    } catch (error) {
-      if (error instanceof Error && error.name !== 'AbortError') {
-        toast.error('Failed to share');
+      if (action === 'share') {
+        if (navigator.share) await navigator.share({ title: document.title, url: window.location.href });
+        else { await navigator.clipboard.writeText(window.location.href); toast.success('Link copied'); }
       }
+      setSummary(await react({ postId, action, ...(action === 'like' ? { active: !summary.liked } : action === 'bookmark' ? { active: !summary.bookmarked } : {}) }));
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) toast.error('Unable to update reaction. Please try again.');
+    } finally {
+      setPending(false);
     }
   };
 
-  return (
-    <div className="flex flex-wrap items-center gap-4">
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={handleLike}
-        className={isLiked ? 'text-red-500' : ''}
-      >
-        <Heart className="w-4 h-4 mr-2" />
-        {likes}
-      </Button>
-
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={handleBookmark}
-        className={isBookmarked ? 'text-blue-500' : ''}
-      >
-        <Bookmark className="w-4 h-4 mr-2" />
-        {bookmarks}
-      </Button>
-
-      <Button variant="ghost" size="sm" onClick={handleShare}>
-        <Share2 className="w-4 h-4 mr-2" />
-        {shares}
-      </Button>
-
-      <div className="flex items-center text-sm text-muted-foreground gap-1">
-        <Eye className="w-4 h-4" />
-        {views} views
-      </div>
-    </div>
-  );
+  if (unavailable) return <p className="text-xs text-muted-foreground">Reactions are temporarily unavailable. You can still share this article below.</p>;
+  if (!summary) return <p role="status" className="text-xs text-muted-foreground">Loading reactions…</p>;
+  return <div className="flex flex-wrap items-center gap-4">
+    <Button variant="ghost" size="sm" disabled={pending} aria-label="Like article" aria-pressed={summary.liked} onClick={() => void update('like')}><Heart className={`w-4 h-4 mr-2 ${summary.liked ? 'fill-current text-red-500' : ''}`} />{summary.likes}</Button>
+    <Button variant="ghost" size="sm" disabled={pending} aria-label="Bookmark article" aria-pressed={summary.bookmarked} onClick={() => void update('bookmark')}><Bookmark className={`w-4 h-4 mr-2 ${summary.bookmarked ? 'fill-current text-blue-500' : ''}`} />{summary.bookmarks}</Button>
+    <Button variant="ghost" size="sm" disabled={pending} aria-label="Share article" onClick={() => void update('share')}><Share2 className="w-4 h-4 mr-2" />{summary.shares}</Button>
+    <span className="flex items-center gap-1 text-sm text-muted-foreground" title="Unique signed-in visitors"><Eye className="w-4 h-4" />{summary.views} views</span>
+  </div>;
 }

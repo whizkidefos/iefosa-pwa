@@ -6,6 +6,7 @@ import { sendReply } from '@/lib/firebase/admin-client-services';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -35,19 +36,21 @@ export function ReplyDialog({ message, open, onOpenChange, onSent }: ReplyDialog
   const [subject, setSubject] = useState('Re: Your message to Efosa');
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
   const send = async () => {
-    if (!body.trim()) {
-      toast.error('Write a reply first');
+    if (!subject.trim() || subject.length > 200 || /[\r\n]/.test(subject) || !body.trim() || body.length > 20000) {
+      toast.error('Enter a subject (up to 200 characters) and a reply (up to 20,000 characters)');
       return;
     }
     setSending(true);
     try {
       const html = `<p style="font-family:sans-serif">${escapeHtml(body).replace(/\n/g, '<br>')}</p>
         <p style="font-family:sans-serif">— Efosa<br><a href="https://iefosa.me">iefosa.me</a></p>`;
-      await sendReply({ to: message.email, subject, text: body, html, messageId: message.id });
+      await sendReply({ to: message.email, subject: subject.trim(), text: body.trim(), html, messageId: message.id, requestId });
       toast.success('Reply queued for delivery');
       setBody('');
+      setRequestId(crypto.randomUUID());
       onOpenChange(false);
       onSent();
     } catch (e) {
@@ -63,6 +66,7 @@ export function ReplyDialog({ message, open, onOpenChange, onSent }: ReplyDialog
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Reply to {message.name}</DialogTitle>
+          <DialogDescription>The reply is queued for SMTP delivery. Check the Mail Log for its final status.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="space-y-2">

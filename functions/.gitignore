@@ -1,4 +1,6 @@
 node_modules/
 lib/
 *.log
-.env.*.local
+.env*
+!.env.example
+.secret.local

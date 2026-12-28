@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import { Input } from './input';
 import { Textarea } from './textarea';
 import { Button } from './button';

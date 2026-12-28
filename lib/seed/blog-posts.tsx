@@ -247,7 +247,7 @@ export const blogPosts: BlogPost[] = [
         </ul>
         <h2>Conclusion</h2>
         <p>
-          Building cloud-native applications is about leveraging modern architecture and technology to create scalable, resilient, and efficient systems. By embracing microservices, containerization, and continuous delivery, you can design applications that not only meet today's needs but also adapt to the ever-evolving cloud landscape.
+          Building cloud-native applications is about leveraging modern architecture and technology to create scalable, resilient, and efficient systems. By embracing microservices, containerization, and continuous delivery, you can design applications that not only meet today&apos;s needs but also adapt to the ever-evolving cloud landscape.
         </p>
       </div>
     ),

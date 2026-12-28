@@ -1,155 +1,80 @@
-# Efosa's Portfolio
+# Efosa’s Portfolio
 
-A modern, interactive portfolio website built with Next.js 14, Three.js, and Tailwind CSS, showcasing AI and software engineering projects.
+Next.js 16 / React 19 portfolio with Firebase-backed publishing, an admin command center, project management, contact enquiries and SMTP mail delivery.
 
-## Features
+## Local setup
 
-- 🎨 Modern UI/UX with dark/light mode
-- 🎭 Interactive 3D animations using Three.js
-- 📱 Fully responsive design
-- ⚡ Server-side rendering with Next.js 14
-- 🔥 Fast page transitions and animations
-- 📝 Blog system backed by Cloud Firestore
-- 📊 Project showcase with pagination
-- 📫 Contact form with automated email delivery via Cloud Functions
-- 📈 Admin analytics dashboard powered by the GA4 Data API
-- 🎯 SEO optimized with metadata
-- 🔒 Admin dashboard for content management
+Use Node.js 22.13+ (Functions deploys on Node 22). Install both dependency trees:
 
-## Tech Stack
-
-- **Framework:** Next.js 14
-- **Styling:** Tailwind CSS
-- **UI Components:** shadcn/ui
-- **3D Graphics:** Three.js, React Three Fiber
-- **Animations:** Framer Motion, GSAP
-- **Backend:** Firebase (Firestore, Realtime Database, Storage, Auth, Cloud Functions)
-- **Email:** Nodemailer over SMTP, delivered by a self-managed Cloud Function (`functions/`)
-- **Icons:** Lucide React
-- **Form Handling:** React Hook Form, Zod
-- **State Management:** React Hooks
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+ 
-- npm or yarn
-- Firebase project (Blaze plan for Cloud Functions)
-- Google Analytics 4 property linked to the Firebase project
-
-### Installation
-
-1. Clone the repository:
-```bash
-git clone https://github.com/whizkidefos/iefosa-pwa.git
-cd iefosa-pwa
+```sh
+npm ci
+npm run functions:install
 ```
 
-2. Install dependencies:
-```bash
-npm install
-```
+Copy `.env.example` to `.env.local` and fill in your Firebase configuration. Keep service-account JSON and SMTP credentials out of Git. Use base64/JSON service-account configuration in production; filesystem service-account paths are supported only in local development and setup scripts. Never prefix server secrets with `NEXT_PUBLIC_`.
 
-3. Create a `.env` file in the root directory (see `.env.example` for all variables):
-```env
-NEXT_PUBLIC_FIREBASE_API_KEY=
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-NEXT_PUBLIC_FIREBASE_APP_ID=
-NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
-FIREBASE_SERVICE_ACCOUNT_KEY_BASE64=
-GA4_PROPERTY_ID=
-```
-
-4. Start the development server:
-```bash
+```sh
 npm run dev
 ```
 
-The site will be available at `http://localhost:3000`
+Development without Firebase credentials shows empty public listings and a configuration notice in admin. Production content routes require a configured service account; they deliberately fail rather than publish seed content as real work.
 
-## Project Structure
+## Stack and layout
 
+- `app/`: server-rendered public routes, metadata, sitemap, robots, RSS, AI-discovery endpoint and APIs.
+- `components/`: shadcn/Radix UI, admin dialogs, contact form and progressively enhanced 3D scenes.
+- `lib/firebase/`: browser SDK, admin-only services, authentication and analytics.
+- `functions/`: Firestore mail queue, contact notifications, admin replies and protected article reactions.
+- `scripts/`: admin provisioning and optional content seeding.
+- `tests/`: unit/security regression tests and Playwright browser smoke tests.
+
+Dependencies are pinned. Tailwind 3 and its compatible merge utility are retained to preserve the design. TypeScript 5 is required by the selected Next lint stack. ESLint 9 is retained because Next’s imported lint plugins do not yet support ESLint 10; review its maintenance status before deployment. Refresh lockfiles deliberately rather than using force/legacy-peer-deps.
+
+## Publishing workflow
+
+1. Enable Firebase Email/Password sign-in and create the Firestore database and Storage bucket.
+2. Set `SUPERUSER_EMAIL` and a temporary `SUPERUSER_INITIAL_PASSWORD` (12+ characters) locally.
+3. Run `npm run admin:create` against the intended Firebase project. This grants the admin custom claim. Remove the temporary password afterward.
+4. Sign in at `/admin`. Create a Markdown or HTML draft, upload an image, preview it, then publish. Existing slugs cannot change, preserving public URLs.
+5. Add portfolio projects and mark selected items **Featured** for the homepage. Lower display-order values appear first.
+
+`npm run content:seed` is optional: it adds missing example posts as **drafts** and missing projects, without replacing existing content. Review all examples before publishing or presenting them as current work. Do not run provisioning or seed commands against production without checking the project first.
+
+## Production services
+
+- Configure the root `.env.example` variables in the web host, including the canonical `NEXT_PUBLIC_SITE_URL`.
+- Create Cloudflare Turnstile keys for the public hostname. Set the site key and server secret. Production contact submission fails closed if the secret is missing. Both forms use server validation, bounded request bodies, a honeypot and transactional per-email/global quotas.
+- Enable Firebase Anonymous Auth for article visitors. Register the web app with Firebase App Check using reCAPTCHA Enterprise and set `NEXT_PUBLIC_FIREBASE_APPCHECK_SITE_KEY`. The `recordReaction` and `sendMail` callables enforce App Check; do not disable it to make testing pass.
+- Copy `functions/.env.example` to `functions/.env.<project-id>` for non-secret SMTP parameters. Store the SMTP password using `firebase functions:secrets:set SMTP_PASS --project <project-id>`. Never place it in a public variable.
+- Deploy Functions and Firestore/Storage/Realtime Database rules and indexes using `npm run deploy:firebase -- --project <project-id>` after confirming the target. Firebase needs a billing-enabled project. Deployment is not performed by tests.
+- Configure Firestore TTL on `contactLimits.expiresAt` to remove expired rate-limit documents.
+- Set `GA4_PROPERTY_ID`, grant the service account Viewer access to that property, and enable the Analytics Data API. Public tracking is disabled by default; it requires the Firebase measurement ID and `NEXT_PUBLIC_ENABLE_ANALYTICS=true`. This feature flag is not visitor consent. Implement and validate applicable visitor consent/privacy requirements before enabling tracking.
+- Configure the production domain in Firebase Auth authorized domains, App Check, Turnstile and your web host. Enable email-enumeration protection and an appropriate Firebase password policy. Review admin MFA/identity-provider options before granting access.
+
+Contact messages queue an owner notification and visitor acknowledgement. Admin replies are idempotently queued using a request ID. Delivery has a bounded retry count and processing lease. SMTP cannot guarantee exactly-once delivery if a connection or database update fails after acceptance; inspect the Mail Log for failures and confirm delivery during launch testing.
+
+Article reactions now use App Check-protected Functions and Firestore, not publicly writable Realtime Database counters. Legacy Realtime Database data is not deleted or automatically migrated. Repeated views/shares from the same anonymous account count once; clearing browser storage can create another anonymous account.
+
+## Verification
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run functions:build
+npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
-├── app/                  # Next.js app directory
-│   ├── about/           # About page
-│   ├── admin/           # Admin dashboard
-│   ├── blog/            # Blog pages
-│   ├── contact/         # Contact page
-│   ├── projects/        # Projects page
-│   └── page.tsx         # Home page
-├── components/          # React components
-│   ├── sections/        # Page sections
-│   ├── three/           # Three.js components
-│   └── ui/              # UI components
-├── lib/                 # Utility functions
-├── public/             # Static assets
-└── supabase/           # Supabase configurations
-```
 
-## Key Features
+To test the production build and offline fallback in PowerShell, run `$env:E2E_PRODUCTION='true'; npm run test:e2e` after a successful build. Tests use dedicated ports 3107 (development) and 3108 (production) and refuse to reuse an existing server.
 
-### Interactive 3D Elements
-- Morphing blob on homepage
-- Floating particles in blog
-- Floating cubes in projects
-- Molecule visualization in about
+`npm run check` runs the non-browser checks. Browser smoke tests run against a local dev server and do not submit valid enquiries, send mail or provision live admins. Firebase integration/emulator tests require Java 25+ for the current Firebase CLI. Review `npm audit` and `npm --prefix functions audit`, including development-tool findings, before release.
 
-### Blog System
-- Markdown support
-- Tags and categories
-- Social sharing
-- Reactions (likes, bookmarks)
-- Comment system
+## SEO, discovery and PWA
 
-### Project Showcase
-- Filterable grid
-- Pagination
-- Project details
-- Technology tags
+Public pages have canonical metadata and social cards. Published articles receive article metadata, author attribution and BlogPosting/Breadcrumb JSON-LD. Lists are rendered on the server. Discovery endpoints: `/robots.txt`, `/sitemap.xml`, `/feed.xml` and `/llms.txt`. Admin and API routes are excluded from indexing; this is not an access-control mechanism.
 
-### Contact Form
-- Email integration
-- Form validation
-- Success/error handling
-- Spam protection
+`llms.txt` is an emerging convention, not a guarantee of AI inclusion. Search rankings and leads depend on accurate case studies, useful original articles, real client evidence and ongoing promotion. Submit the sitemap in search-engine webmaster tools and measure qualified enquiries after launch.
 
-## Deployment
-
-The project is configured for deployment on Vercel:
-
-1. Push your code to GitHub
-2. Import the project in Vercel
-3. Configure environment variables
-4. Deploy
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Open a pull request
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Author
-
-**Efosa**
-- Website: [iefosa.me](https://iefosa.me)
-- GitHub: [@yourusername](https://github.com/whizkidefos)
-- LinkedIn: [Your LinkedIn](https://linkedin.com/in/efosaigbinehi)
-
-## Acknowledgments
-
-- [Next.js](https://nextjs.org)
-- [Three.js](https://threejs.org)
-- [Tailwind CSS](https://tailwindcss.com)
-- [shadcn/ui](https://ui.shadcn.com)
-- [Supabase](https://supabase.com)
-- [Resend](https://resend.com)
+The PWA has installable icons and a network-first offline fallback. It does **not** cache admin pages, messages or APIs, nor queue contact submissions offline.

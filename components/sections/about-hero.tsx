@@ -28,7 +28,7 @@ export function AboutHero() {
 
         <motion.h1 
           className="text-4xl md:text-6xl font-bold mb-8"
-          initial={{ opacity: 0, y: 20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
         >
@@ -36,13 +36,13 @@ export function AboutHero() {
         </motion.h1>
 
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
           className="max-w-2xl mx-auto space-y-6 text-lg text-muted-foreground"
         >
           <p>
-            I'm a passionate AI Engineer and Full Stack Developer with over 10 years of experience building intelligent solutions. My journey in tech started with traditional software development and evolved into specializing in artificial intelligence and machine learning.
+            I&apos;m a passionate AI Engineer and Full Stack Developer with over 10 years of experience building intelligent solutions. My journey in tech started with traditional software development and evolved into specializing in artificial intelligence and machine learning.
           </p>
           <p>
             I am currently focused on developing AI-powered applications that solve real-world problems. I combine my expertise in software engineering and machine learning to create scalable, efficient solutions.

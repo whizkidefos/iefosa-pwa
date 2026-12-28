@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from 'framer-motion';
-import { Twitter, Facebook, Linkedin, Link2, Instagram, MessageCircle } from 'lucide-react';
+import { Share2 as Twitter, Users as Facebook, BriefcaseBusiness as Linkedin, Link2, Camera as Instagram, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 
@@ -56,7 +56,7 @@ export function SocialShare({ title, url }: SocialShareProps) {
     try {
       await navigator.clipboard.writeText(url);
       toast.success('Link copied to clipboard!');
-    } catch (error) {
+    } catch {
       toast.error('Failed to copy link');
     }
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
 import { motion } from 'framer-motion';
@@ -15,16 +15,13 @@ const menuItems = [
   { name: 'Contact', href: '/contact', icon: Send, color: 'text-pink-500' },
 ];
 
+const subscribe = () => () => {};
+
 export default function Navigation() {
-  const [mounted, setMounted] = useState(false);
-  const { theme, setTheme } = useTheme();
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+  const { resolvedTheme, setTheme } = useTheme();
+  const theme = mounted ? resolvedTheme : 'light';
   const [isOpen, setIsOpen] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) return null;
 
   return (
     <nav className="fixed w-full z-50 bg-background/80 backdrop-blur-sm border-b py-3">
@@ -61,6 +58,7 @@ export default function Navigation() {
             <Button
               variant="ghost"
               size="icon"
+              aria-label="Toggle colour theme"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               {theme === 'dark' ? (
@@ -76,6 +74,9 @@ export default function Navigation() {
             <Button
               variant="ghost"
               size="icon"
+              aria-label={isOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={isOpen}
+              aria-controls="mobile-navigation"
               onClick={() => setIsOpen(!isOpen)}
             >
               {isOpen ? (
@@ -95,6 +96,7 @@ export default function Navigation() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           className="md:hidden"
+          id="mobile-navigation"
         >
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
             {menuItems.map((item) => (
