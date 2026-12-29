@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sendMail, recordReaction } from '../functions/src/index';
+import ts from 'typescript';
+import path from 'node:path';
 
-const hasCode = (code: string) => (error: unknown) => !!error && typeof error === 'object' && 'code' in error && error.code === code;
+const root = path.resolve(import.meta.dirname, '..');
 
-test('mail callable refuses unauthenticated and non-admin callers before accessing services', async () => {
-  await assert.rejects(sendMail.run({ data: {} } as unknown as Parameters<typeof sendMail.run>[0]), hasCode('permission-denied'));
-  await assert.rejects(sendMail.run({ data: {}, auth: { uid: 'unit-test', token: { admin: false } } } as unknown as Parameters<typeof sendMail.run>[0]), hasCode('permission-denied'));
-});
-
-test('mail callable rejects malformed input before creating outbox documents', async () => {
-  await assert.rejects(sendMail.run({ data: { to: 'bad', subject: '\r\nInjected', requestId: 'bad' }, auth: { uid: 'unit-test', token: { admin: true } } } as unknown as Parameters<typeof sendMail.run>[0]), hasCode('invalid-argument'));
-});
-
-test('reaction callable requires authentication and validates post identifiers', async () => {
-  await assert.rejects(recordReaction.run({ data: {} } as unknown as Parameters<typeof recordReaction.run>[0]), hasCode('unauthenticated'));
-  await assert.rejects(recordReaction.run({ data: { postId: '../private', action: 'view' }, auth: { uid: 'unit-test', token: {} } } as unknown as Parameters<typeof recordReaction.run>[0]), hasCode('invalid-argument'));
+test('Vercel web typecheck does not traverse Cloud Functions or its tests', () => {
+  const config = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
+  const host = ts.createCompilerHost(parsed.options);
+  const readFile = host.readFile;
+  const fileExists = host.fileExists;
+  const nestedDependency = (file: string) => file.replaceAll('\\', '/').includes('/functions/node_modules/');
+  host.readFile = (file) => nestedDependency(file) ? undefined : readFile(file);
+  host.fileExists = (file) => !nestedDependency(file) && fileExists(file);
+  const program = ts.createProgram(parsed.fileNames, parsed.options, host);
+  const missing = ts.getPreEmitDiagnostics(program).filter((diagnostic) => diagnostic.code === 2307).map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'));
+  assert.deepEqual(missing, [], 'Web types must resolve without the nested Functions installation');
+  const leaked = program.getSourceFiles().map((file) => path.relative(root, file.fileName).replaceAll('\\', '/')).filter((file) => file.startsWith('functions/') && !file.includes('node_modules/'));
+  assert.deepEqual(leaked, [], 'Vercel only installs the root package; Functions must have a separate compilation boundary');
 });

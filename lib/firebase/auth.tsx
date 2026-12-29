@@ -24,35 +24,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hasFirebaseConfiguration) return;
     let active = true;
+    let sessionRevision = 0;
     const unsub = onIdTokenChanged(auth, async (u) => {
+      const revision = ++sessionRevision;
       try {
         const token = u ? await u.getIdTokenResult() : null;
-        if (!active) return;
+        if (!active || revision !== sessionRevision) return;
         setUser(u);
         setIsAdmin(token?.claims.admin === true);
         setError(null);
       } catch {
-        if (!active) return;
+        if (!active || revision !== sessionRevision) return;
         setUser(null);
         setIsAdmin(false);
         setError('Unable to verify your session. Please sign in again.');
       } finally {
-        if (active) setLoading(false);
+        if (active && revision === sessionRevision) setLoading(false);
       }
     }, () => {
       if (!active) return;
+      sessionRevision++;
       setUser(null);
       setIsAdmin(false);
       setError('Authentication is unavailable. Please try again.');
       setLoading(false);
     });
-    return () => { active = false; unsub(); };
+    return () => { active = false; sessionRevision++; unsub(); };
   }, []);
 
   const login = async (email: string, password: string) => {
     if (!hasFirebaseConfiguration) throw new Error('Firebase is not configured');
     await setPersistence(auth, browserSessionPersistence);
-    await signInWithEmailAndPassword(auth, email, password);
+    const credential = await signInWithEmailAndPassword(auth, email, password);
+    await credential.user.getIdToken(true);
   };
 
   const logout = async () => {

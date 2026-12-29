@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { ScrollIndicator } from '@/components/ui/scroll-indicator';
 import { AnalyticsTracker } from '@/components/analytics-tracker';
 import { PwaRegistration } from '@/components/pwa-registration';
+import { PublicContentSync } from '@/components/public-content-sync';
 import { Suspense } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { personSchema, serializeJsonLd, siteDescription, siteName, siteUrl } from '@/lib/seo';
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Navigation />
           {children}
           <Suspense fallback={null}><AnalyticsTracker /></Suspense>
+          <PublicContentSync />
           <PwaRegistration />
           <Toaster />
         </ThemeProvider>

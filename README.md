@@ -33,16 +33,22 @@ Dependencies are pinned. Tailwind 3 and its compatible merge utility are retaine
 ## Publishing workflow
 
 1. Enable Firebase Email/Password sign-in and create the Firestore database and Storage bucket.
-2. Set `SUPERUSER_EMAIL` and a temporary `SUPERUSER_INITIAL_PASSWORD` (12+ characters) locally.
-3. Run `npm run admin:create` against the intended Firebase project. This grants the admin custom claim. Remove the temporary password afterward.
+2. Set `SUPERUSER_EMAIL` locally, or pass `--email`. Keep the service account in `.env.local` or reference its local JSON file; never expose it through a public variable.
+3. Run `npm run admin:create -- --project iefosa` in an interactive terminal, after confirming `iefosa` is the intended project. The script verifies the service-account project, asks you to type the project ID, and prompts for a hidden initial password (16–128 characters) for a new account. Existing verified users keep their passwords and other claims; disabled or unverified non-admin accounts are refused. An optional `SUPERUSER_INITIAL_PASSWORD` remains supported locally, but remove it afterward. Sign out and back in after provisioning to refresh the admin claim.
 4. Sign in at `/admin`. Create a Markdown or HTML draft, upload an image, preview it, then publish. Existing slugs cannot change, preserving public URLs.
 5. Add portfolio projects and mark selected items **Featured** for the homepage. Lower display-order values appear first.
 
 `npm run content:seed` is optional: it adds missing example posts as **drafts** and missing projects, without replacing existing content. Review all examples before publishing or presenting them as current work. Do not run provisioning or seed commands against production without checking the project first.
 
+## Live content updates
+
+Changes affecting published posts and projects (including publish/unpublish, deletes, ordering and featured changes) atomically update their Firestore data and `publicContent/revision`. Private draft-only edits do not broadcast a public update. Open homepage, blog and project pages listen to that one small public marker, then refresh their server-rendered content after a short debounce. Content is still rendered and sanitized on the server; drafts are not sent to public clients. No Vercel rebuild is needed for content edits. Browser focus/visibility also triggers a refresh to recover from missed updates.
+
+**Deploy the updated Firestore rules before using the updated admin:** `npx firebase deploy --only firestore:rules --project iefosa` after confirming the target project. Without the new marker permission, the atomic save is rejected rather than partially applied. If the listener is unavailable, public pages show a manual refresh option. Only public blog/project changes are reflected publicly; messages and mail remain private.
+
 ## Production services
 
-- Configure the root `.env.example` variables in the web host, including the canonical `NEXT_PUBLIC_SITE_URL`.
+- Configure the root `.env.example` variables in the web host, including the canonical `NEXT_PUBLIC_SITE_URL`. The service account’s project and `NEXT_PUBLIC_FIREBASE_PROJECT_ID` must match, or server reads and browser admin writes could target different databases; the server now rejects that mismatch.
 - Create Cloudflare Turnstile keys for the public hostname. Set the site key and server secret. Production contact submission fails closed if the secret is missing. Both forms use server validation, bounded request bodies, a honeypot and transactional per-email/global quotas.
 - Enable Firebase Anonymous Auth for article visitors. Register the web app with Firebase App Check using reCAPTCHA Enterprise and set `NEXT_PUBLIC_FIREBASE_APPCHECK_SITE_KEY`. The `recordReaction` and `sendMail` callables enforce App Check; do not disable it to make testing pass.
 - Copy `functions/.env.example` to `functions/.env.<project-id>` for non-secret SMTP parameters. Store the SMTP password using `firebase functions:secrets:set SMTP_PASS --project <project-id>`. Never place it in a public variable.
@@ -68,6 +74,8 @@ npm run test:e2e
 ```
 
 To test the production build and offline fallback in PowerShell, run `$env:E2E_PRODUCTION='true'; npm run test:e2e` after a successful build. Tests use dedicated ports 3107 (development) and 3108 (production) and refuse to reuse an existing server.
+
+Vercel installs only the root package and runs `npm run build`. The web `tsconfig.json` excludes the independent Functions package and test tooling. Tooling/tests are checked through `tsconfig.tools.json`; `npm run functions:test` builds and tests the Functions package using its own dependencies. Do not install Functions mail dependencies in the web package to work around build errors.
 
 `npm run check` runs the non-browser checks. Browser smoke tests run against a local dev server and do not submit valid enquiries, send mail or provision live admins. Firebase integration/emulator tests require Java 25+ for the current Firebase CLI. Review `npm audit` and `npm --prefix functions audit`, including development-tool findings, before release.
 

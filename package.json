@@ -10,14 +10,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint app components hooks lib scripts tests next.config.js playwright.config.ts",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit --project tsconfig.tools.json",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm test && npm run functions:build && npm run build",
+    "check": "npm run lint && npm run typecheck && npm test && npm run functions:test && npm run build",
     "admin:create": "node scripts/create-superuser.js",
     "content:seed": "tsx scripts/seed-content.ts",
     "functions:install": "npm --prefix functions ci",
     "functions:build": "npm --prefix functions run build",
+    "functions:test": "npm --prefix functions test",
     "deploy:firebase": "npm run functions:build && firebase deploy --only functions,firestore,storage,database"
   },
   "dependencies": {

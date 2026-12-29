@@ -2,6 +2,9 @@
 
 - Web app: Next.js 16 App Router, React 19, TypeScript, Tailwind 3. Cloud Functions has its own package/lockfile and Node 22 runtime.
 - Install: `npm ci` and `npm run functions:install`. Do not use force or legacy-peer-deps for peer conflicts.
+- Vercel runs only the root web package. Keep `functions/` and tooling/tests out of the web TS compilation graph. `tsconfig.tools.json` checks tooling; `npm run functions:test` runs the separate Functions suite.
+- Public content mutations must atomically write `publicContent/revision` with `writePublicRevision`. Public pages refresh server-rendered content through this marker; deploy its Firestore rule before the updated admin is used.
+- Superuser bootstrap: interactive `npm run admin:create -- --project <expected-project>`. It confirms the project and prompts for a hidden password. Never invoke the helper against a real project from tests.
 - Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run functions:build`, `npm run build`. Browser smoke tests: `npm run test:e2e` after `npx playwright install chromium`.
 - Next 16 route params/searchParams are asynchronous. Public content is server-rendered via lazy Firebase Admin services. Never import Admin services into client components.
 - Root secrets belong in `.env.local` or the deployment secret manager. Scripts also read `.env.local`. Functions SMTP password uses Secret Manager; `functions/.env.example` contains only non-secret parameters.

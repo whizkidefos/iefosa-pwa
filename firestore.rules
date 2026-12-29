@@ -29,6 +29,16 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    match /publicContent/revision {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['revision', 'updatedAt'])
+        && request.resource.data.revision is string
+        && request.resource.data.revision.size() <= 64
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     match /postReactions/{postId} {
       allow read: if true;
       allow write: if false;

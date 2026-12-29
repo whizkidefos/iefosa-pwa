@@ -2,7 +2,7 @@ import {
   collection,
   query,
   getDocs,
-  addDoc,
+  writeBatch,
   doc,
   updateDoc,
   deleteDoc,
@@ -16,6 +16,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, storage, functions } from './client';
 import { Post, Project, Message, MailDoc } from '@/lib/types';
 import { postSchema, projectSchema } from '@/lib/validation';
+import { writePublicRevision } from './content-revision';
 
 const postsCol = collection(db, 'posts');
 const projectsCol = collection(db, 'projects');
@@ -40,6 +41,7 @@ export async function createAdminPost(data: Omit<Post, 'id' | 'createdAt' | 'upd
     if (existing.exists()) throw new Error('A post with this slug already exists');
     const timestamp = now();
     transaction.set(postRef, { ...parsed, createdAt: timestamp, updatedAt: timestamp });
+    if (parsed.published) writePublicRevision(transaction);
   });
   return postRef.id;
 }
@@ -52,11 +54,18 @@ export async function updateAdminPost(id: string, data: Omit<Post, 'id' | 'creat
     if (!existing.exists()) throw new Error('This post no longer exists');
     if (existing.data().slug !== parsed.slug) throw new Error('Published URLs are stable: create a new post to use a different slug');
     transaction.update(postRef, { ...parsed, updatedAt: now() });
+    if (parsed.published || existing.data().published) writePublicRevision(transaction);
   });
 }
 
 export async function deleteAdminPost(id: string) {
-  await deleteDoc(doc(postsCol, id));
+  const postRef = doc(postsCol, id);
+  await runTransaction(db, async (transaction) => {
+    const existing = await transaction.get(postRef);
+    if (!existing.exists()) return;
+    transaction.delete(postRef);
+    if (existing.data().published) writePublicRevision(transaction);
+  });
 }
 
 // Projects
@@ -67,16 +76,27 @@ export async function getAdminProjects(): Promise<Project[]> {
 
 export async function createAdminProject(data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) {
   const parsed = projectSchema.parse(data);
-  const ref = await addDoc(projectsCol, { ...parsed, createdAt: now(), updatedAt: now() });
-  return ref.id;
+  const projectRef = doc(projectsCol);
+  const batch = writeBatch(db);
+  const timestamp = now();
+  batch.set(projectRef, { ...parsed, createdAt: timestamp, updatedAt: timestamp });
+  writePublicRevision(batch);
+  await batch.commit();
+  return projectRef.id;
 }
 
 export async function updateAdminProject(id: string, data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) {
-  await updateDoc(doc(projectsCol, id), { ...projectSchema.parse(data), updatedAt: now() });
+  const batch = writeBatch(db);
+  batch.update(doc(projectsCol, id), { ...projectSchema.parse(data), updatedAt: now() });
+  writePublicRevision(batch);
+  await batch.commit();
 }
 
 export async function deleteAdminProject(id: string) {
-  await deleteDoc(doc(projectsCol, id));
+  const batch = writeBatch(db);
+  batch.delete(doc(projectsCol, id));
+  writePublicRevision(batch);
+  await batch.commit();
 }
 
 // Messages

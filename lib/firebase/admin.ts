@@ -34,6 +34,9 @@ function loadServiceAccount(): Record<string, unknown> {
 
 export function getServiceAccount() {
   const raw = loadServiceAccount() as { project_id: string; client_email: string; private_key: string };
+  if (!raw.project_id || !raw.client_email || !raw.private_key) throw new Error('Incomplete Firebase service account configuration.');
+  const browserProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (browserProjectId && raw.project_id !== browserProjectId) throw new Error('Firebase server and browser project IDs must match.');
   return { projectId: raw.project_id, clientEmail: raw.client_email, privateKey: raw.private_key };
 }
 
