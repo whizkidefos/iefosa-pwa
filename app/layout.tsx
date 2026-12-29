@@ -9,7 +9,6 @@ import { AnalyticsTracker } from '@/components/analytics-tracker';
 import { PwaRegistration } from '@/components/pwa-registration';
 import { PublicContentSync } from '@/components/public-content-sync';
 import { Suspense } from 'react';
-import { Analytics } from '@vercel/analytics/react';
 import { personSchema, serializeJsonLd, siteDescription, siteName, siteUrl } from '@/lib/seo';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
@@ -35,7 +34,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={inter.className}>
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-background focus:p-4">Skip to content</a>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(personSchema) }} />
-        {process.env.NEXT_PUBLIC_ENABLE_ANALYTICS === 'true' && <Analytics />}
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <ScrollIndicator />
           <Navigation />

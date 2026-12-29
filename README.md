@@ -42,14 +42,22 @@ Dependencies are pinned. Tailwind 3 and its compatible merge utility are retaine
 
 ## Live content updates
 
-Changes affecting published posts and projects (including publish/unpublish, deletes, ordering and featured changes) atomically update their Firestore data and `publicContent/revision`. Private draft-only edits do not broadcast a public update. Open homepage, blog and project pages listen to that one small public marker, then refresh their server-rendered content after a short debounce. Content is still rendered and sanitized on the server; drafts are not sent to public clients. No Vercel rebuild is needed for content edits. Browser focus/visibility also triggers a refresh to recover from missed updates.
+Changes affecting published posts and projects (including publish/unpublish, deletes, ordering and featured changes) atomically update their Firestore data and `publicContent/revision`. Private draft-only edits do not broadcast a public update. Open homepage, blog and project pages listen to that one small public marker, then refresh their server-rendered content after a short debounce. Content is still rendered and sanitized on the server; drafts are not sent to public clients. No site rebuild is needed for content edits. Browser focus/visibility also triggers a refresh to recover from missed updates.
 
 **Deploy the updated Firestore rules before using the updated admin:** `npx firebase deploy --only firestore:rules --project iefosa` after confirming the target project. Without the new marker permission, the atomic save is rejected rather than partially applied. If the listener is unavailable, public pages show a manual refresh option. Only public blog/project changes are reflected publicly; messages and mail remain private.
 
+## Hostinger deployment
+
+The site deploys on every push to `main` through Hostinger's Node.js app (Business Web Hosting → Websites → Node.js → Next.js preset, **Node.js 22.x**). Hostinger runs `npm install`, `npm run build`, then `npm start`; Next.js binds the platform-assigned `PORT` automatically. No custom startup file is required.
+
+Set every root `.env.example` variable in **hPanel → Node.js app → Environment variables** before the first deploy — `NEXT_PUBLIC_*` values are baked into the build, so changing them later requires a redeploy. Git deployments do **not** upload `.env` or `service-account.json` (both are git-ignored), so the service account must be supplied as `FIREBASE_SERVICE_ACCOUNT_KEY_BASE64` on the host; the file-path option works locally only.
+
+Firebase Functions, Firestore/Storage rules and indexes remain deployed separately with `npm run deploy:firebase -- --project <project-id>` — Hostinger never builds `functions/`, and pushing to `main` does not update Firebase.
+
 ## Production services
 
-- Configure the root `.env.example` variables in the web host, including the canonical `NEXT_PUBLIC_SITE_URL`. The service account’s project and `NEXT_PUBLIC_FIREBASE_PROJECT_ID` must match, or server reads and browser admin writes could target different databases; the server now rejects that mismatch.
-- Create Cloudflare Turnstile keys for the public hostname. Set the site key and server secret. Production contact submission fails closed if the secret is missing. Both forms use server validation, bounded request bodies, a honeypot and transactional per-email/global quotas.
+- Configure the root `.env.example` variables in the Hostinger environment settings, including the canonical `NEXT_PUBLIC_SITE_URL`. The service account’s project and `NEXT_PUBLIC_FIREBASE_PROJECT_ID` must match, or server reads and browser admin writes could target different databases; the server rejects that mismatch.
+- Create Cloudflare Turnstile keys for the public hostname (`iefosa.me`). Set the site key and server secret. Production contact submission fails closed if the secret is missing. Both forms use server validation, bounded request bodies, a honeypot and transactional per-email/global quotas.
 - Enable Firebase Anonymous Auth for article visitors. Register the web app with Firebase App Check using reCAPTCHA Enterprise and set `NEXT_PUBLIC_FIREBASE_APPCHECK_SITE_KEY`. The `recordReaction` and `sendMail` callables enforce App Check; do not disable it to make testing pass.
 - Copy `functions/.env.example` to `functions/.env.<project-id>` for non-secret SMTP parameters. Store the SMTP password using `firebase functions:secrets:set SMTP_PASS --project <project-id>`. Never place it in a public variable.
 - Deploy Functions and Firestore/Storage/Realtime Database rules and indexes using `npm run deploy:firebase -- --project <project-id>` after confirming the target. Firebase needs a billing-enabled project. Deployment is not performed by tests.
@@ -75,7 +83,7 @@ npm run test:e2e
 
 To test the production build and offline fallback in PowerShell, run `$env:E2E_PRODUCTION='true'; npm run test:e2e` after a successful build. Tests use dedicated ports 3107 (development) and 3108 (production) and refuse to reuse an existing server.
 
-Vercel installs only the root package and runs `npm run build`. The web `tsconfig.json` excludes the independent Functions package and test tooling. Tooling/tests are checked through `tsconfig.tools.json`; `npm run functions:test` builds and tests the Functions package using its own dependencies. Do not install Functions mail dependencies in the web package to work around build errors.
+The web host builds only the root package (`npm run build`). The web `tsconfig.json` excludes the independent Functions package and test tooling. Tooling/tests are checked through `tsconfig.tools.json`; `npm run functions:test` builds and tests the Functions package using its own dependencies. Do not install Functions mail dependencies in the web package to work around build errors.
 
 `npm run check` runs the non-browser checks. Browser smoke tests run against a local dev server and do not submit valid enquiries, send mail or provision live admins. Firebase integration/emulator tests require Java 25+ for the current Firebase CLI. Review `npm audit` and `npm --prefix functions audit`, including development-tool findings, before release.
 

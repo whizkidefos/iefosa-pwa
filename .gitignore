@@ -32,6 +32,7 @@ yarn-error.log*
 
 # firebase service account keys
 *-firebase-adminsdk.json
+service-account*.json
 
 # vercel
 .vercel
