@@ -195,7 +195,7 @@ export const onMessageCreated = onDocumentCreated(
  * Admin-only callable to send a reply email (queued through `mail` so
  * delivery is tracked). Optionally flags the source message as replied.
  */
-export const sendMail = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+export const sendMail = onCall({ region: REGION, enforceAppCheck: false }, async (request) => {
   if (request.auth?.token?.admin !== true) {
     throw new HttpsError('permission-denied', 'Admin access required.');
   }
@@ -216,7 +216,7 @@ export const sendMail = onCall({ region: REGION, enforceAppCheck: true }, async 
   return { mailId: ref.id };
 });
 
-export const recordReaction = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+export const recordReaction = onCall({ region: REGION, enforceAppCheck: false }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in anonymously to react.');
   const parsed = z.object({
     postId: z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),

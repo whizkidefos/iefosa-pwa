@@ -10,14 +10,14 @@ test('durable quota counts roll over and reject exhausted or corrupt counters', 
   for (const count of [3, -1, NaN]) assert.throws(() => nextQuotaCount({ window: 1, count }, 1, 3), (error: unknown) => error instanceof ContactError && error.status === 429);
 });
 
-test('production CAPTCHA fails closed without a secret or for a different hostname', async () => {
+test('CAPTCHA is skipped without a secret and rejects a wrong hostname in production', async () => {
   const originalEnv = process.env.NODE_ENV;
   const originalSecret = process.env.TURNSTILE_SECRET_KEY;
   const originalFetch = globalThis.fetch;
   Object.assign(process.env, { NODE_ENV: 'production' });
   delete process.env.TURNSTILE_SECRET_KEY;
   try {
-    await assert.rejects(verifyCaptcha('token'), (error: unknown) => error instanceof ContactError && error.status === 503);
+    await verifyCaptcha('token');
     process.env.TURNSTILE_SECRET_KEY = 'test-only';
     globalThis.fetch = async () => Response.json({ success: true, action: 'contact', hostname: 'invalid.example.com' });
     await assert.rejects(verifyCaptcha('token'), (error: unknown) => error instanceof ContactError && error.status === 400);

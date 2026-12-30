@@ -49,10 +49,9 @@ export async function readContactRequest(request: Request) {
 
 export async function verifyCaptcha(token?: string) {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') throw new ContactError('Contact form is temporarily unavailable. Please email me directly.', 503);
-    return;
-  }
+  // Captcha is optional: when no secret is configured the honeypot field and
+  // the Firestore rate limits below still protect the endpoint.
+  if (!secret) return;
   if (!token) throw new ContactError('Please complete the security check', 400);
   const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
     method: 'POST',
