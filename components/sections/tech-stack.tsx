@@ -11,6 +11,8 @@ const technologies = [
       { name: "TypeScript", icon: "FileType", color: "#3178C6" },
       { name: "PHP", icon: "FileCode2", color: "#777BB4" },
       { name: "C#", icon: "Hash", color: "#239120" },
+      { name: "C", icon: "Binary", color: "#A8B9CC" },
+      { name: "Elixir", icon: "Droplet", color: "#4B275F" },
       { name: "JavaScript", icon: "FileJson", color: "#F7DF1E" },
       { name: "Dart", icon: "Target", color: "#0175C2" }
     ]
@@ -36,6 +38,8 @@ const technologies = [
       { name: "Django", icon: "Layers", color: "#092E20" },
       { name: "Flask", icon: "Beaker", color: "#000000" },
       { name: "Laravel", icon: "Hexagon", color: "#FF2D20" },
+      { name: "Phoenix", icon: "Bird", color: "#FD4F00" },
+      { name: "WordPress", icon: "Globe", color: "#21759B" },
       { name: "Flutter", icon: "Smartphone", color: "#02569B" },
       { name: "React Native", icon: "Smartphone", color: "#61DAFB" }
     ]
@@ -46,7 +50,9 @@ const technologies = [
       { name: "AWS", icon: "Cloud", color: "#FF9900" },
       { name: "GCP", icon: "CloudCog", color: "#4285F4" },
       { name: "Docker", icon: "Container", color: "#2496ED" },
-      { name: "Azure", icon: "CloudSun", color: "#0078D4" }
+      { name: "Azure", icon: "CloudSun", color: "#0078D4" },
+      { name: "Terraform", icon: "Boxes", color: "#7B42BC" },
+      { name: "Ansible", icon: "Cog", color: "#EE0000" }
     ]
   }
 ];

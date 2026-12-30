@@ -6,6 +6,7 @@ import {
   Flame, Network, Microscope, Bot, Zap, BarChart,
   Atom, CornerRightDown, Server, Infinity, Layers, Beaker, Hexagon, Smartphone,
   Cloud, CloudCog, Container, CloudSun,
+  Binary, Droplet, Bird, Globe, Boxes, Cog,
   LucideProps
 } from 'lucide-react';
 
@@ -29,7 +30,8 @@ const iconMap: Record<string, IconComponent> = {
   FileCode, FileType, FileCode2, Hash, FileJson, Target,
   Flame, Network, Microscope, Bot, Zap, BarChart,
   Atom, CornerRightDown, Server, Infinity, Layers, Beaker, Hexagon, Smartphone,
-  Cloud, CloudCog, Container, CloudSun
+  Cloud, CloudCog, Container, CloudSun,
+  Binary, Droplet, Bird, Globe, Boxes, Cog
 };
 
 export function TechCard({ category, items, index }: TechCardProps) {
