@@ -5,10 +5,16 @@ import { JourneyItem } from '@/components/ui/journey-item';
 
 const journeyData = [
   {
+    year: "2026",
+    title: "CEO & Founder",
+    company: "Yohanorg Technologies, UK",
+    description: "Founded a technology company delivering AI, software and cloud engineering for growing businesses"
+  },
+  {
     year: "2024",
-    title: "Senior AI Engineer",
-    company: "Volkmann Express",
-    description: "Leading AI initiatives and developing cutting-edge ML solutions"
+    title: "Fractional CTO",
+    company: "Volkmann Express Inc, Maryland",
+    description: "Leading technology strategy and engineering as fractional CTO"
   },
   {
     year: "2022",

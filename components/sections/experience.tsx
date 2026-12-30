@@ -5,6 +5,20 @@ import { Timeline } from '@/components/ui/timeline';
 
 const experiences = [
   {
+    title: 'CEO & Founder',
+    company: 'Yohanorg Technologies, UK',
+    period: '2026 - Present',
+    description: 'Founded a technology company delivering AI, software and cloud engineering for growing businesses',
+    technologies: ['Leadership', 'AI Strategy', 'Cloud Architecture'],
+  },
+  {
+    title: 'Fractional CTO',
+    company: 'Volkmann Express Inc, Maryland',
+    period: '2024 - Present',
+    description: 'Leading technology strategy, systems architecture and engineering delivery',
+    technologies: ['Technical Leadership', 'Systems Architecture', 'AI Integration'],
+  },
+  {
     title: 'Senior AI Engineer',
     company: 'Freelance',
     period: '2022 - Present',
