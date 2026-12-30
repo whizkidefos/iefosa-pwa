@@ -10,7 +10,7 @@ export function BlogCard({ slug, title, excerpt, date, image, readTime, tags }: 
   return (
     <Link href={`/blog/${slug}`}>
       <motion.article
-        className="group h-full bg-card rounded-xl border overflow-hidden hover:shadow-lg transition-shadow"
+        className="card-hover group h-full overflow-hidden rounded-xl border bg-card"
         whileHover={{ y: -5 }}
         transition={{ duration: 0.2 }}
       >
@@ -29,14 +29,14 @@ export function BlogCard({ slug, title, excerpt, date, image, readTime, tags }: 
             {tags.map(tag => (
               <span
                 key={tag}
-                className="text-xs px-2 py-1 rounded-full bg-primary/10 text-primary"
+                className="text-xs px-2 py-1 rounded-full border border-border text-muted-foreground"
               >
                 {tag}
               </span>
             ))}
           </div>
 
-          <h3 className="text-xl font-semibold line-clamp-2 group-hover:text-primary transition-colors">
+          <h3 className="font-display text-xl font-bold tracking-tight line-clamp-2 group-hover:text-primary transition-colors">
             {title}
           </h3>
 

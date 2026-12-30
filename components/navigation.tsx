@@ -1,139 +1,122 @@
-"use client";
+'use client';
 
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { motion } from 'framer-motion';
-import { Moon, Sun, Home, Code, User, Send, Menu, X, BookOpen, Circle } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Moon, Sun, Menu, X, ArrowUpRight } from 'lucide-react';
 import { Button } from './ui/button';
+import { Logo } from './ui/logo';
+import { cn } from '@/lib/utils';
 
 const menuItems = [
-  { name: 'Home', href: '/', icon: Home, color: 'text-blue-500' },
-  { name: 'Projects', href: '/projects', icon: Code, color: 'text-green-500' },
-  { name: 'About', href: '/about', icon: User, color: 'text-purple-500' },
-  { name: 'Blog', href: '/blog', icon: BookOpen, color: 'text-yellow-500' },
-  { name: 'Contact', href: '/contact', icon: Send, color: 'text-pink-500' },
+  { name: 'Work', href: '/projects' },
+  { name: 'About', href: '/about' },
+  { name: 'Journal', href: '/blog' },
 ];
 
 const subscribe = () => () => {};
 
 export default function Navigation() {
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+  const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   const theme = mounted ? resolvedTheme : 'light';
   const [isOpen, setIsOpen] = useState(false);
 
+  const linkClass = (href: string) =>
+    cn(
+      'font-display text-sm font-semibold uppercase tracking-[0.18em] transition-colors hover:text-primary',
+      pathname === href || (href !== '/' && pathname?.startsWith(href)) ? 'text-primary' : 'text-foreground/80'
+    );
+
   return (
-    <nav className="fixed w-full z-50 bg-background/80 backdrop-blur-sm border-b py-3">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
-          <Link href="/" className="flex items-center space-x-2 group">
-            <Circle className="w-3 h-3 text-primary animate-pulse" />
-            <motion.span
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="font-bold text-2xl group-hover:text-primary transition-colors"
-            >
-              Efosa
-            </motion.span>
-          </Link>
+    <nav className="fixed inset-x-0 top-0 z-50 border-b border-border/60 bg-background/70 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link href="/" aria-label="Efosa — home" className="transition-opacity hover:opacity-80">
+          <Logo />
+        </Link>
 
-          {/* Desktop Menu */}
-          <div className="hidden md:flex items-center space-x-8">
-            {menuItems.map((item) => (
-              <motion.div
-                key={item.name}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Link
-                  href={item.href}
-                  className={`flex items-center space-x-2 ${item.color} hover:opacity-80 transition-opacity`}
-                >
-                  <item.icon className="h-4 w-4" />
-                  <span>{item.name}</span>
-                </Link>
-              </motion.div>
-            ))}
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Toggle colour theme"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-5 w-5" />
-              ) : (
-                <Moon className="h-5 w-5" />
-              )}
-            </Button>
-          </div>
+        {/* Desktop Menu */}
+        <div className="hidden items-center gap-8 md:flex">
+          {menuItems.map((item) => (
+            <Link key={item.name} href={item.href} className={linkClass(item.href)}>
+              {item.name}
+            </Link>
+          ))}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Toggle colour theme"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
+          <Button asChild size="sm" className="font-display uppercase tracking-[0.14em]">
+            <Link href="/contact">
+              Start a project
+              <ArrowUpRight className="ml-1 h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
 
-          {/* Mobile Menu Button */}
-          <div className="md:hidden">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={isOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={isOpen}
-              aria-controls="mobile-navigation"
-              onClick={() => setIsOpen(!isOpen)}
-            >
-              {isOpen ? (
-                <X className="h-6 w-6" />
-              ) : (
-                <Menu className="h-6 w-6" />
-              )}
-            </Button>
-          </div>
+        {/* Mobile Menu Button */}
+        <div className="md:hidden">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={isOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => setIsOpen(!isOpen)}
+          >
+            {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </Button>
         </div>
       </div>
 
       {/* Mobile Menu */}
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          className="md:hidden"
-          id="mobile-navigation"
-        >
-          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-            {menuItems.map((item) => (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={`flex items-center space-x-2 ${item.color} px-3 py-2 rounded-md hover:bg-accent`}
-                onClick={() => setIsOpen(false)}
-              >
-                <item.icon className="h-4 w-4" />
-                <span>{item.name}</span>
-              </Link>
-            ))}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                setTheme(theme === 'dark' ? 'light' : 'dark');
-                setIsOpen(false);
-              }}
-              className="w-full justify-start px-3 py-2"
-            >
-              {theme === 'dark' ? (
-                <div className="flex items-center space-x-2">
-                  <Sun className="h-4 w-4" />
-                  <span>Light Mode</span>
-                </div>
-              ) : (
-                <div className="flex items-center space-x-2">
-                  <Moon className="h-4 w-4" />
-                  <span>Dark Mode</span>
-                </div>
-              )}
-            </Button>
-          </div>
-        </motion.div>
-      )}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden border-t border-border/60 bg-background md:hidden"
+            id="mobile-navigation"
+          >
+            <div className="space-y-1 px-4 py-4">
+              {menuItems.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={cn(linkClass(item.href), 'block rounded-md px-3 py-3 text-base hover:bg-accent')}
+                  onClick={() => setIsOpen(false)}
+                >
+                  {item.name}
+                </Link>
+              ))}
+              <div className="flex items-center justify-between px-3 pt-3">
+                <Button asChild className="font-display uppercase tracking-[0.14em]">
+                  <Link href="/contact" onClick={() => setIsOpen(false)}>
+                    Start a project
+                    <ArrowUpRight className="ml-1 h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Toggle colour theme"
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                >
+                  {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </nav>
   );
 }

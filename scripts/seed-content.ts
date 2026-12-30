@@ -24,8 +24,7 @@ async function seed() {
   });
   projects.forEach((project, index) => {
     if (titles.has(project.title)) return;
-    const id = project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    batch.create(projectsCol.doc(id), { ...project, order: index, featured: index < 3, createdAt: now, updatedAt: now });
+    batch.create(projectsCol.doc(project.slug), { ...project, order: index, featured: index < 3, createdAt: now, updatedAt: now });
     projectCount++;
   });
   if (postCount || projectCount) await batch.commit();

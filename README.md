@@ -21,12 +21,14 @@ Development without Firebase credentials shows empty public listings and a confi
 
 ## Stack and layout
 
-- `app/`: server-rendered public routes, metadata, sitemap, robots, RSS, AI-discovery endpoint and APIs.
+- `app/`: server-rendered public routes (including dedicated `/projects/[slug]` case-study pages), metadata, sitemap, robots, RSS, AI-discovery endpoint and APIs.
 - `components/`: shadcn/Radix UI, admin dialogs, contact form and progressively enhanced 3D scenes.
 - `lib/firebase/`: browser SDK, admin-only services, authentication and analytics.
 - `functions/`: Firestore mail queue, contact notifications, admin replies and protected article reactions.
 - `scripts/`: admin provisioning and optional content seeding.
 - `tests/`: unit/security regression tests and Playwright browser smoke tests.
+
+Typography uses Archivo (display) and Inter (body) via `next/font` as stand-ins for the licensed Neue Plak / Forma DJR Text. To use the licensed faces, place the woff2 files in a `fonts/` directory and swap the `next/font/google` imports in `app/layout.tsx` for `next/font/local`, keeping the `--font-display` and `--font-body` variables.
 
 Dependencies are pinned. Tailwind 3 and its compatible merge utility are retained to preserve the design. TypeScript 5 is required by the selected Next lint stack. ESLint 9 is retained because Next’s imported lint plugins do not yet support ESLint 10; review its maintenance status before deployment. Refresh lockfiles deliberately rather than using force/legacy-peer-deps.
 

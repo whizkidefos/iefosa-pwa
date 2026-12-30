@@ -7,7 +7,7 @@ interface GradientTextProps {
 
 export function GradientText({ children, className = '' }: GradientTextProps) {
   return (
-    <span className={`gradient-text ${className}`}>
+    <span className={`text-primary ${className}`}>
       {children}
     </span>
   );

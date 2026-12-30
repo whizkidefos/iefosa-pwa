@@ -55,14 +55,17 @@ export function TechStack() {
   return (
     <section className="py-20 px-4 bg-muted/50">
       <div className="max-w-7xl mx-auto">
-        <motion.h2 
-          className="text-3xl md:text-4xl font-bold text-center mb-16"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-        >
-          Tech Stack
-        </motion.h2>
+        <div className="mb-16 text-center">
+          <p className="eyebrow mb-4 justify-center"><span className="h-2 w-2 rounded-full bg-primary" />Toolkit</p>
+          <motion.h2
+            className="display-2"
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true }}
+          >
+            Tech stack<span className="text-primary">.</span>
+          </motion.h2>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {technologies.map((tech, index) => (
             <TechCard key={tech.category} {...tech} index={index} />

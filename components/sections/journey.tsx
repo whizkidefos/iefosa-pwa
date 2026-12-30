@@ -46,14 +46,17 @@ export function Journey() {
   return (
     <section className="py-20 px-4">
       <div className="max-w-4xl mx-auto">
-        <motion.h2 
-          className="text-3xl md:text-4xl font-bold text-center mb-16"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-        >
-          My Journey
-        </motion.h2>
+        <div className="mb-16 text-center">
+          <p className="eyebrow mb-4 justify-center"><span className="h-2 w-2 rounded-full bg-primary" />Timeline</p>
+          <motion.h2
+            className="display-2"
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true }}
+          >
+            My journey<span className="text-primary">.</span>
+          </motion.h2>
+        </div>
         <div className="space-y-12">
           {journeyData.map((item, index) => (
             <JourneyItem key={item.year} {...item} index={index} />

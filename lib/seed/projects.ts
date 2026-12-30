@@ -1,5 +1,6 @@
 export const projects = [
   {
+    slug: 'saxon-bulletin',
     title: 'Saxon Bulletin',
     description: 'A modern news platform for the Saxon community with real-time updates and interactive features',
     image: '/project-screenshots/saxon-bulletin.png',
@@ -7,6 +8,7 @@ export const projects = [
     link: 'https://saxonbulletin.com/',
   },
   {
+    slug: 'volkmann-express',
     title: 'Volkmann Express',
     description: 'Innovative enterprise solutions that empower businesses to thrive in the digital era through cutting-edge technology',
     image: '/project-screenshots/volkmannexpress.png',
@@ -14,6 +16,7 @@ export const projects = [
     link: 'https://volkmannexpress-delta.vercel.app/',
   },
   {
+    slug: 'mlops-pipeline',
     title: 'MLOps Pipeline',
     description: 'Automated ML model training and deployment pipeline with monitoring',
     image: '/project-screenshots/mlops-pipeline.png',
@@ -21,6 +24,7 @@ export const projects = [
     link: 'https://ml-pipeline-tensorflow.vercel.app/',
   },
   {
+    slug: 'malichis-group',
     title: 'Malichis Group',
     description: 'From property management to community development, we\'re committed to excellence in everything we do.',
     image: '/project-screenshots/malichis-group.png',
@@ -28,6 +32,7 @@ export const projects = [
     link: 'https://www.malichisgroup.com/',
   },
   {
+    slug: 'nlp-document-processor',
     title: 'NLP Document Processor',
     description: 'Advanced natural language processing system for document analysis and extraction',
     image: '/project-screenshots/nlp-processor.png',
@@ -35,6 +40,7 @@ export const projects = [
     link: 'https://nlp-document-processor.vercel.app/',
   },
   {
+    slug: 'blockchain-analytics-tool',
     title: 'Blockchain Analytics Tool',
     description: 'Real-time blockchain data analysis and visualization platform',
     image: '/project-screenshots/blockchain-analytics-dashboard.jpeg',
@@ -42,6 +48,7 @@ export const projects = [
     link: 'https://blockchain-analytics-dashboard-iota.vercel.app/',
   },
   {
+    slug: 'ml-model-analytics',
     title: 'ML Model Analytics',
     description: 'A real-time dashboard for monitoring and visualizing machine learning model performance metrics.',
     image: '/project-screenshots/ml-metrics.jpeg',
@@ -49,6 +56,7 @@ export const projects = [
     link: 'https://ml-model-analytics.vercel.app/',
   },
   {
+    slug: 'abap-code-analyzer',
     title: 'ABAP Code Analyzer',
     description: 'Analyze and improve your ABAP code quality with S/4HANA best practices',
     image: '/project-screenshots/abap-code-analyzer.png',
@@ -56,27 +64,28 @@ export const projects = [
     link: 'https://abap-analyzer.vercel.app/',
   },
   {
+    slug: 'iot-data-platform',
     title: 'IoT Data Platform',
     description: 'Scalable platform for collecting, processing, and analyzing IoT sensor data',
     image: '/project-screenshots/iot-data-platform.png',
     tags: ['Go', 'MQTT', 'TimescaleDB', 'Grafana'],
-    link: '#',
   },
   {
+    slug: 'web3-ico-platform',
     title: 'Web3 ICO Platform',
     description: 'Decentralized platform for launching and managing ICOs on the Ethereum blockchain',
     image: '/project-screenshots/web3-ico-platform.png',
     tags: ['Next.js', 'Solidity', 'ChartJS', 'Tailwind CSS'],
-    link: '#',
   },
   {
+    slug: 'quantum-algorithm-simulator',
     title: 'Quantum Algorithm Simulator',
     description: 'Simulator for testing and visualizing quantum computing algorithms',
     image: '/project-screenshots/quantum-simulator.png',
     tags: ['Python', 'Qiskit', 'React', 'TypeScript'],
-    link: '#',
   },
   {
+    slug: 'weather-dashboard',
     title: 'Weather Dashboard',
     description: 'A beautiful and feature-rich weather dashboard application with detailed forecasts, beautiful visualizations, and comprehensive city details.',
     image: '/project-screenshots/weather-dashboard.png',
@@ -84,6 +93,7 @@ export const projects = [
     link: 'https://world-weather-app-lemon.vercel.app/',
   },
   {
+    slug: 'blockchain-edu-platform',
     title: 'Blockchain Edu Platform',
     description: 'Educational platform for learning blockchain development and smart contract programming',
     image: '/project-screenshots/blockchain-edu-platform.png',

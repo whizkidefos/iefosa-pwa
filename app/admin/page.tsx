@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/firebase/auth';
 import { hasFirebaseConfiguration } from '@/lib/firebase/client';
-import { postSchema, projectSchema } from '@/lib/validation';
+import { postSchema, projectSchema, slugify } from '@/lib/validation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -23,11 +23,12 @@ import { AnalyticsTab } from '@/components/admin/analytics-tab';
 import { MailLogTab } from '@/components/admin/mail-log-tab';
 import { ReplyDialog } from '@/components/admin/reply-dialog';
 import { ContentPreview } from '@/components/admin/content-preview';
+import { MarkdownEditor } from '@/components/admin/markdown-editor';
 
 type PostForm = Omit<Post, 'id' | 'createdAt' | 'updatedAt'>;
 type ProjectForm = Omit<Project, 'id' | 'createdAt' | 'updatedAt'>;
 const newPost = (): PostForm => ({ slug: '', title: '', excerpt: '', content: '', contentType: 'markdown', date: new Date().toISOString().slice(0, 10), image: '', readTime: 5, tags: [], published: false });
-const newProject = (): ProjectForm => ({ title: '', description: '', image: '', tags: [], link: '', order: 0, featured: false });
+const newProject = (): ProjectForm => ({ slug: '', title: '', description: '', details: '', contentType: 'markdown', image: '', tags: [], link: '', githubUrl: '', year: '', order: 0, featured: false });
 const splitTags = (value: string) => [...new Set(value.split(',').map((tag) => tag.trim()).filter(Boolean))];
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Please try again';
 const fetchAdminData = () => Promise.allSettled([getAdminPosts(), getAdminProjects(), getAdminMessages(), getAdminMail()]);
@@ -120,7 +121,7 @@ export default function AdminPage() {
 
   const openProject = (project?: Project) => {
     setEditingProject(project || null);
-    setProjectForm(project || newProject());
+    setProjectForm(project ? { contentType: 'markdown', details: '', link: '', githubUrl: '', year: '', ...project, slug: project.slug || slugify(project.title) } : newProject());
     setProjectTags((project?.tags || []).join(', '));
     setProjectOpen(true);
   };
@@ -216,7 +217,7 @@ export default function AdminPage() {
           <TabsContent value="projects" className="space-y-4">
             <div className="flex justify-end"><Button onClick={() => openProject()}><Plus className="mr-2 h-4 w-4" />Add Project</Button></div>
             <Card><Table><TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Order</TableHead><TableHead>Featured</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
-              {projects.map((project) => <TableRow key={project.id}><TableCell>{project.title}</TableCell><TableCell>{project.order}</TableCell><TableCell>{project.featured ? 'Yes' : 'No'}</TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => openProject(project)}>Edit<span className="sr-only"> {project.title}</span></Button><Button variant="destructive" size="sm" disabled={saving} onClick={() => void remove('project', project.id!)}>Delete<span className="sr-only"> {project.title}</span></Button></TableCell></TableRow>)}
+              {projects.map((project) => <TableRow key={project.id}><TableCell>{project.title}</TableCell><TableCell>{project.order}</TableCell><TableCell>{project.featured ? 'Yes' : 'No'}</TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => openProject(project)}>Edit<span className="sr-only"> {project.title}</span></Button>{(project.slug || project.title) && <Button variant="outline" size="sm" asChild><Link href={`/projects/${project.slug || slugify(project.title)}`} target="_blank" rel="noopener noreferrer">View<span className="sr-only"> {project.title}</span></Link></Button>}<Button variant="destructive" size="sm" disabled={saving} onClick={() => void remove('project', project.id!)}>Delete<span className="sr-only"> {project.title}</span></Button></TableCell></TableRow>)}
               {!projects.length && <TableRow><TableCell colSpan={4}>No projects loaded. Add one and mark it featured to show it on the homepage.</TableCell></TableRow>}
             </TableBody></Table></Card>
           </TabsContent>
@@ -240,7 +241,9 @@ export default function AdminPage() {
             <div className="grid sm:grid-cols-2 gap-4"><div><Label htmlFor="post-date">Publication date</Label><Input id="post-date" type="date" required value={postForm.date} onChange={(event) => setPostForm({ ...postForm, date: event.target.value })} /></div><div><Label htmlFor="post-readtime">Read time (minutes)</Label><Input id="post-readtime" type="number" min={1} max={180} required value={postForm.readTime} onChange={(event) => setPostForm({ ...postForm, readTime: Number(event.target.value) })} /></div></div>
             <div><Label htmlFor="post-tags">Tags (comma separated)</Label><Input id="post-tags" value={postTags} onChange={(event) => setPostTags(event.target.value)} /></div>
             <div><Label htmlFor="post-format">Content format</Label><select id="post-format" className="block w-full rounded-md border bg-background p-2" value={postForm.contentType} onChange={(event) => setPostForm({ ...postForm, contentType: event.target.value as 'html' | 'markdown' })}><option value="markdown">Markdown</option><option value="html">HTML</option></select></div>
-            <div><Label htmlFor="post-content">Content</Label><Textarea id="post-content" required rows={12} value={postForm.content} onChange={(event) => setPostForm({ ...postForm, content: event.target.value })} /></div>
+            {postForm.contentType === 'html'
+              ? <div><Label htmlFor="post-content">Content (HTML)</Label><Textarea id="post-content" required rows={12} value={postForm.content} onChange={(event) => setPostForm({ ...postForm, content: event.target.value })} /></div>
+              : <MarkdownEditor id="post-content" label="Content" required rows={12} value={postForm.content} onChange={(content) => setPostForm({ ...postForm, content })} />}
             <div className="flex items-center gap-2"><Switch id="post-published" checked={postForm.published} onCheckedChange={(published) => setPostForm({ ...postForm, published })} /><Label htmlFor="post-published">Published (visible to everyone)</Label></div>
             <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setPreview(!preview)}>{preview ? 'Hide Preview' : 'Preview Content'}</Button><Button type="submit" disabled={saving || uploading}>{saving ? 'Saving…' : postForm.published ? 'Save & Publish' : 'Save Draft'}</Button></div>
             {preview && <ContentPreview content={postForm.content} type={postForm.contentType || 'html'} />}
@@ -251,12 +254,13 @@ export default function AdminPage() {
       <Dialog open={projectOpen} onOpenChange={(open) => { if (!saving && !uploading) setProjectOpen(open); }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{editingProject ? 'Edit Project' : 'New Project'}</DialogTitle><DialogDescription>Projects are public. Featured projects appear on the homepage; lower order values appear first.</DialogDescription></DialogHeader>
           <form onSubmit={saveProject} className="space-y-4">
-            <div><Label htmlFor="project-title">Title</Label><Input id="project-title" required maxLength={160} value={projectForm.title} onChange={(event) => setProjectForm({ ...projectForm, title: event.target.value })} /></div>
+            <div className="grid sm:grid-cols-2 gap-4"><div><Label htmlFor="project-title">Title</Label><Input id="project-title" required maxLength={160} value={projectForm.title} onChange={(event) => setProjectForm({ ...projectForm, title: event.target.value, slug: editingProject ? projectForm.slug : (projectForm.slug || slugify(event.target.value)) })} /></div><div><Label htmlFor="project-slug">URL slug</Label><Input id="project-slug" required disabled={!!editingProject} placeholder="my-project" value={projectForm.slug} onChange={(event) => setProjectForm({ ...projectForm, slug: event.target.value })} /></div></div>
             <div><Label htmlFor="project-description">Description</Label><Textarea id="project-description" required maxLength={2000} value={projectForm.description} onChange={(event) => setProjectForm({ ...projectForm, description: event.target.value })} /></div>
-            <div><Label htmlFor="project-image">Image URL</Label><Input id="project-image" required value={projectForm.image} onChange={(event) => setProjectForm({ ...projectForm, image: event.target.value })} /><Label htmlFor="project-file">Or upload an image (up to 5 MB)</Label><Input id="project-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0], 'projects')} /></div>
-            <div><Label htmlFor="project-link">Project URL</Label><Input id="project-link" type="url" required value={projectForm.link} onChange={(event) => setProjectForm({ ...projectForm, link: event.target.value })} /></div>
-            <div><Label htmlFor="project-tags">Tags (comma separated)</Label><Input id="project-tags" value={projectTags} onChange={(event) => setProjectTags(event.target.value)} /></div>
-            <div><Label htmlFor="project-order">Display order</Label><Input id="project-order" type="number" min={0} max={100000} value={projectForm.order} onChange={(event) => setProjectForm({ ...projectForm, order: Number(event.target.value) })} /></div>
+            <MarkdownEditor id="project-details" label="Case study details (optional, Markdown)" rows={8} maxLength={50000} value={projectForm.details || ''} onChange={(details) => setProjectForm({ ...projectForm, details })} />
+            <div><Label htmlFor="project-image">Thumbnail image URL</Label><Input id="project-image" required value={projectForm.image} onChange={(event) => setProjectForm({ ...projectForm, image: event.target.value })} /><Label htmlFor="project-file">Or upload an image (up to 5 MB)</Label><Input id="project-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0], 'projects')} /></div>
+            <div className="grid sm:grid-cols-2 gap-4"><div><Label htmlFor="project-link">Live site URL (optional)</Label><Input id="project-link" type="url" value={projectForm.link} onChange={(event) => setProjectForm({ ...projectForm, link: event.target.value })} /></div><div><Label htmlFor="project-github">GitHub URL (optional)</Label><Input id="project-github" type="url" value={projectForm.githubUrl} onChange={(event) => setProjectForm({ ...projectForm, githubUrl: event.target.value })} /></div></div>
+            <div className="grid sm:grid-cols-2 gap-4"><div><Label htmlFor="project-year">Year (optional)</Label><Input id="project-year" maxLength={10} placeholder="2026" value={projectForm.year} onChange={(event) => setProjectForm({ ...projectForm, year: event.target.value })} /></div><div><Label htmlFor="project-order">Display order</Label><Input id="project-order" type="number" min={0} max={100000} value={projectForm.order} onChange={(event) => setProjectForm({ ...projectForm, order: Number(event.target.value) })} /></div></div>
+            <div><Label htmlFor="project-tags">Tags / tech stack (comma separated)</Label><Input id="project-tags" value={projectTags} onChange={(event) => setProjectTags(event.target.value)} /></div>
             <div className="flex items-center gap-2"><Switch id="project-featured" checked={projectForm.featured} onCheckedChange={(featured) => setProjectForm({ ...projectForm, featured })} /><Label htmlFor="project-featured">Featured on homepage</Label></div>
             <div className="flex justify-end"><Button type="submit" disabled={saving || uploading}>{saving ? 'Saving…' : 'Save Project'}</Button></div>
           </form>

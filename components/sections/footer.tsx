@@ -1,28 +1,46 @@
-"use client";
-
+import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
 import { SocialLinks } from '@/components/ui/social-links';
 import { FooterNav } from '@/components/ui/footer-nav';
+import { LogoMark } from '@/components/ui/logo';
+import { LiveClock } from '@/components/ui/live-clock';
 
 export default function Footer() {
   return (
-    <footer className="bg-background border-t">
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+    <footer className="border-t border-border/70 bg-background">
+      <div className="mx-auto max-w-7xl px-4 py-16 md:px-8">
+        <div className="mb-14 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <h3 className="text-2xl font-bold mb-4">Efosa Igbinehi</h3>
-            <p className="text-muted-foreground">
-              AI Software Engineer crafting intelligent solutions for tomorrow&apos;s challenges.
+            <p className="eyebrow mb-4"><span className="h-2 w-2 rounded-full bg-primary" />Next step</p>
+            <Link href="/contact" className="display-2 group block">
+              Let&apos;s build<br />something<span className="text-primary">.</span>
+              <ArrowUpRight className="ml-3 inline h-[0.55em] w-[0.55em] transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
+            </Link>
+          </div>
+          <div className="text-sm text-muted-foreground">
+            <p className="font-display font-semibold uppercase tracking-[0.18em] text-foreground">Efosa Igbinehi</p>
+            <p>AI &amp; software engineer</p>
+            <LiveClock className="tabular-nums" />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-10 border-t border-border/70 pt-10 md:flex-row md:items-start md:justify-between">
+          <div className="flex items-center gap-4">
+            <LogoMark />
+            <p className="max-w-xs text-sm text-muted-foreground">
+              Web applications, AI integrations and cloud solutions for businesses that want to move faster.
             </p>
           </div>
           <FooterNav />
           <div>
-            <h4 className="font-semibold mb-4">Connect</h4>
+            <h4 className="font-display mb-4 text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">Connect</h4>
             <SocialLinks />
           </div>
         </div>
-        <div className="border-t mt-8 pt-8 text-center text-sm text-muted-foreground">
+
+        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-border/70 pt-8 text-xs text-muted-foreground sm:flex-row">
           <p>© {new Date().getFullYear()} Efosa Igbinehi. All rights reserved.</p>
-          <small className='text-xs inline-block bg-gradient-to-r from-blue-500 to-purple-600 dark:from-blue-400 dark:to-purple-500 bg-clip-text text-transparent font-medium'>Code n Jazz is poetry.</small>
+          <p className="font-display font-semibold uppercase tracking-[0.2em] text-primary">Code n Jazz is poetry</p>
         </div>
       </div>
     </footer>

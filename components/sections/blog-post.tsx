@@ -18,9 +18,9 @@ export function BlogPost({ post, url }: { post: Post; url: string }) {
           <span>·</span><span>{post.readTime} min read</span>
           <Link href="/about">By Efosa Igbinehi</Link>
         </div>
-        <h1 className="text-4xl md:text-5xl font-bold">{post.title}</h1>
+        <h1 className="font-display text-4xl md:text-5xl font-extrabold tracking-tight">{post.title}</h1>
         <p className="text-lg text-muted-foreground">{post.excerpt}</p>
-        <div className="flex gap-2 flex-wrap">{post.tags.map((tag) => <span key={tag} className="text-xs px-2 py-1 rounded-full bg-primary/10 text-primary">{tag}</span>)}</div>
+        <div className="flex gap-2 flex-wrap">{post.tags.map((tag) => <span key={tag} className="text-xs px-2 py-1 rounded-full border border-border text-muted-foreground">{tag}</span>)}</div>
       </div>
       <div className="mt-4"><ReactionButtons postId={post.slug} /></div>
       <div className="mt-8 mb-12"><SocialShare title={post.title} url={url} /></div>

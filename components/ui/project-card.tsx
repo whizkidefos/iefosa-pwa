@@ -1,65 +1,50 @@
-"use client";
+'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
+import type { Project } from '@/lib/types';
 
-interface ProjectCardProps {
-  title: string;
-  description: string;
-  image: string;
-  tags: string[];
-  link: string;
-}
-
-export function ProjectCard({ title, description, image, tags, link }: ProjectCardProps) {
+export function ProjectCard({ title, description, image, tags, slug }: Project) {
   return (
-    <motion.div 
-      className="group h-full flex flex-col bg-card rounded-xl border shadow-sm hover:shadow-md transition-all duration-300"
-      whileHover={{ y: -5 }}
-    >
-      <div className="relative h-48 rounded-t-xl overflow-hidden">
-        <Image
-          src={image}
-          alt={title}
-          fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-110"
-        />
-      </div>
-      
-      <div className="flex flex-col flex-grow p-6">
-        <h3 className="text-xl font-semibold mb-2 group-hover:text-primary transition-colors">
-          {title}
-        </h3>
-        
-        <p className="text-muted-foreground mb-4 flex-grow">
-          {description}
-        </p>
-        
-        <div className="space-y-4">
+    <Link href={`/projects/${slug}`} className="group block h-full">
+      <motion.article
+        className="card-hover flex h-full flex-col overflow-hidden rounded-xl border bg-card"
+        whileHover={{ y: -5 }}
+      >
+        <div className="relative h-52 overflow-hidden">
+          <Image
+            src={image}
+            alt={title}
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        </div>
+
+        <div className="flex flex-grow flex-col p-6">
+          <h3 className="font-display mb-2 flex items-start justify-between gap-3 text-xl font-bold tracking-tight transition-colors group-hover:text-primary">
+            {title}
+            <ArrowUpRight className="mt-1 h-5 w-5 shrink-0 text-muted-foreground transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+          </h3>
+
+          <p className="mb-4 flex-grow text-muted-foreground line-clamp-2">
+            {description}
+          </p>
+
           <div className="flex flex-wrap gap-2">
-            {tags.map((tag) => (
+            {tags.slice(0, 4).map((tag) => (
               <span
                 key={tag}
-                className="text-xs px-2 py-1 rounded-full bg-secondary text-secondary-foreground"
+                className="rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground"
               >
                 {tag}
               </span>
             ))}
           </div>
-          
-          <a
-            href={link}
-            className="inline-flex items-center text-sm text-primary hover:text-primary/80 transition-colors"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            View Project
-            <ArrowUpRight className="ml-1 h-4 w-4" />
-          </a>
         </div>
-      </div>
-    </motion.div>
+      </motion.article>
+    </Link>
   );
 }

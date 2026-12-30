@@ -12,22 +12,31 @@ export default function Icon() {
     (
       <div
         style={{
-          fontSize: 24,
-          background: '#000',
           width: '100%',
           height: '100%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#fff',
-          borderRadius: '50%',
+          background: '#0d0b09',
+          borderRadius: 7,
+          position: 'relative',
+          overflow: 'hidden',
         }}
       >
-        E
+        <div style={{ color: '#f2ede4', fontSize: 20, fontWeight: 800, fontFamily: 'sans-serif' }}>E</div>
+        <div
+          style={{
+            position: 'absolute',
+            right: 6,
+            top: 2,
+            bottom: 2,
+            width: 3,
+            background: '#ff4d1c',
+            transform: 'rotate(24deg)',
+          }}
+        />
       </div>
     ),
-    {
-      ...size,
-    }
+    { ...size }
   );
 }

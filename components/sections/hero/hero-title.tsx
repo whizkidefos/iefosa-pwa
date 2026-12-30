@@ -1,22 +1,46 @@
-"use client";
+'use client';
 
 import { motion } from 'framer-motion';
-import { GradientText } from '@/components/ui/gradient-text';
+
+const lines = [
+  { text: 'Software that', accent: false },
+  { text: 'thinks, ships', accent: false },
+  { text: '& wins work.', accent: true },
+];
 
 export function HeroTitle() {
   return (
-    <motion.div
-      initial={false}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
-      className="text-center"
-    >
-      <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold mb-6 mt-8">
-        AI &amp; Software Engineer<br /><GradientText>Efosa Igbinehi</GradientText>
+    <div>
+      <motion.p
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.1 }}
+        className="eyebrow mb-6"
+      >
+        Efosa Igbinehi — AI &amp; Software Engineer
+      </motion.p>
+      <h1 className="display-1 max-w-5xl">
+        {lines.map((line, index) => (
+          <motion.span
+            key={line.text}
+            className="block"
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.15 + index * 0.12, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {line.accent ? <span className="text-primary">{line.text}</span> : line.text}
+          </motion.span>
+        ))}
       </h1>
-      <p className="text-xl md:text-2xl text-muted-foreground">
-        Freelance engineering from Manchester, UK — web applications, AI integrations and cloud solutions built around your business.
-      </p>
-    </motion.div>
+      <motion.p
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.55 }}
+        className="mt-8 max-w-2xl text-lg text-muted-foreground md:text-xl"
+      >
+        Freelance engineering from Manchester — web applications, AI integrations
+        and cloud systems that turn ambitious ideas into revenue-ready products.
+      </motion.p>
+    </div>
   );
 }

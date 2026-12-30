@@ -15,7 +15,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
 import { db, storage, functions } from './client';
 import { Post, Project, Message, MailDoc } from '@/lib/types';
-import { postSchema, projectSchema } from '@/lib/validation';
+import { postSchema, projectSchema, slugify } from '@/lib/validation';
 import { writePublicRevision } from './content-revision';
 
 const postsCol = collection(db, 'posts');
@@ -76,6 +76,8 @@ export async function getAdminProjects(): Promise<Project[]> {
 
 export async function createAdminProject(data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) {
   const parsed = projectSchema.parse(data);
+  const existing = await getDocs(query(projectsCol, where('slug', '==', parsed.slug), limit(1)));
+  if (!existing.empty) throw new Error('A project with this slug already exists');
   const projectRef = doc(projectsCol);
   const batch = writeBatch(db);
   const timestamp = now();
@@ -86,10 +88,16 @@ export async function createAdminProject(data: Omit<Project, 'id' | 'createdAt' 
 }
 
 export async function updateAdminProject(id: string, data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) {
-  const batch = writeBatch(db);
-  batch.update(doc(projectsCol, id), { ...projectSchema.parse(data), updatedAt: now() });
-  writePublicRevision(batch);
-  await batch.commit();
+  const parsed = projectSchema.parse(data);
+  const projectRef = doc(projectsCol, id);
+  await runTransaction(db, async (transaction) => {
+    const existing = await transaction.get(projectRef);
+    if (!existing.exists()) throw new Error('This project no longer exists');
+    const existingSlug = existing.data().slug || slugify(existing.data().title || '');
+    if (existingSlug !== parsed.slug) throw new Error('Published URLs are stable: create a new project to use a different slug');
+    transaction.update(projectRef, { ...parsed, updatedAt: now() });
+    writePublicRevision(transaction);
+  });
 }
 
 export async function deleteAdminProject(id: string) {

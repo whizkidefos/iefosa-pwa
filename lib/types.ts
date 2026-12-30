@@ -16,11 +16,16 @@ export interface Post {
 
 export interface Project {
   id?: string;
+  slug: string;
   title: string;
   description: string;
+  details?: string;
+  contentType?: 'html' | 'markdown';
   image: string;
   tags: string[];
-  link: string;
+  link?: string;
+  githubUrl?: string;
+  year?: string;
   featured?: boolean;
   order?: number;
   createdAt?: string;

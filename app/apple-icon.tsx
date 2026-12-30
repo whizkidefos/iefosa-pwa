@@ -12,22 +12,30 @@ export default function Icon() {
     (
       <div
         style={{
-          fontSize: 120,
-          background: 'linear-gradient(to right, #3b82f6, #8b5cf6)',
           width: '100%',
           height: '100%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#fff',
-          borderRadius: '20%',
+          background: '#0d0b09',
+          position: 'relative',
+          overflow: 'hidden',
         }}
       >
-        E
+        <div style={{ color: '#f2ede4', fontSize: 110, fontWeight: 800, fontFamily: 'sans-serif', letterSpacing: -6 }}>EI</div>
+        <div
+          style={{
+            position: 'absolute',
+            right: 26,
+            top: 10,
+            bottom: 10,
+            width: 14,
+            background: '#ff4d1c',
+            transform: 'rotate(24deg)',
+          }}
+        />
       </div>
     ),
-    {
-      ...size,
-    }
+    { ...size }
   );
 }

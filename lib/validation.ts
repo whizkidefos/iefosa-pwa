@@ -40,12 +40,24 @@ export const postSchema = z.object({
   published: z.boolean().default(false),
 });
 
+const slugSchema = z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase words separated by hyphens');
+const optionalUrl = z.union([z.literal(''), z.url({ protocol: /^https?$/ }).max(2048)]).default('');
+
+export function slugify(value: string) {
+  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+}
+
 export const projectSchema = z.object({
+  slug: z.union([z.literal(''), slugSchema]).optional(),
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().min(10).max(2000),
+  details: z.string().trim().max(50000).optional(),
+  contentType: z.enum(['html', 'markdown']).default('markdown'),
   image: imageSchema,
   tags: tagsSchema,
-  link: z.url({ protocol: /^https?$/ }).max(2048),
+  link: optionalUrl,
+  githubUrl: optionalUrl,
+  year: z.string().trim().max(10).optional(),
   order: z.number().int().min(0).max(100000).default(0),
   featured: z.boolean().default(false),
-});
+}).transform((project) => ({ ...project, slug: project.slug || slugify(project.title) }));

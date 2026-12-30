@@ -11,8 +11,8 @@ export function MorphingBlob() {
   const { theme } = useTheme();
 
   // Dynamic colors based on theme
-  const mainColor = theme === 'dark' ? '#818cf8' : '#4338ca';
-  const particleColor = theme === 'dark' ? '#6366f1' : '#4f46e5';
+  const mainColor = theme === 'dark' ? '#ff4d1c' : '#d93a0e';
+  const particleColor = theme === 'dark' ? '#e0441a' : '#c23408';
 
   useFrame((state) => {
     if (!meshRef.current) return;

@@ -19,9 +19,9 @@ export default function ContactPage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16">
             {/* Contact Info */}
-            <div className="bg-card rounded-xl border p-8 space-y-8">
+            <div className="bg-card rounded-2xl border border-border p-8 space-y-8">
               <div>
-                <h3 className="text-2xl font-semibold mb-4">Get in Touch</h3>
+                <h3 className="font-display text-2xl font-bold tracking-tight mb-4">Get in Touch</h3>
                 <p className="text-muted-foreground">
                   Have a project in mind? Let&apos;s discuss how we can work together to bring your ideas to life.
                 </p>
@@ -56,7 +56,7 @@ export default function ContactPage() {
             </div>
 
             {/* Contact Form */}
-            <div className="bg-card rounded-xl border p-8">
+            <div className="bg-card rounded-2xl border border-border p-8">
               <ContactForm />
             </div>
           </div>

@@ -1,30 +1,30 @@
-"use client";
+'use client';
 
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 
 export function HeroCTA() {
   return (
     <motion.div
-      initial={false}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, delay: 0.3 }}
-      className="flex flex-col sm:flex-row sm:text-center gap-4 justify-center items-center mt-8"
+      transition={{ duration: 0.6, delay: 0.7 }}
+      className="mt-10 flex flex-col gap-4 sm:flex-row"
     >
-      <Link href="/projects">
-        <Button size="lg" className="group">
-          View Projects
+      <Button size="lg" asChild className="group font-display uppercase tracking-[0.12em]">
+        <Link href="/contact">
+          Start a project
           <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-        </Button>
-      </Link>
-      <Link href="/contact">
-        <Button size="lg" variant="outline" className="group">
-          Discuss Your Project
-          <ArrowRight className="ml-2 h-4 w-4 opacity-0 transition-all group-hover:opacity-100 group-hover:translate-x-1" />
-        </Button>
-      </Link>
+        </Link>
+      </Button>
+      <Button size="lg" variant="outline" asChild className="group font-display uppercase tracking-[0.12em]">
+        <Link href="/projects">
+          See the work
+          <ArrowUpRight className="ml-2 h-4 w-4 opacity-0 transition-all group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+        </Link>
+      </Button>
     </motion.div>
   );
 }

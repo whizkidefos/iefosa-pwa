@@ -39,9 +39,10 @@ export default function Experience() {
   return (
     <section className="experience-section py-20 px-4 md:px-8">
       <div className="max-w-7xl mx-auto">
-        <h2 className="text-3xl md:text-4xl font-bold text-center mb-16">
-          Experience
-        </h2>
+        <div className="mb-16 text-center">
+          <p className="eyebrow mb-4 justify-center"><span className="h-2 w-2 rounded-full bg-primary" />Track record</p>
+          <h2 className="display-2">Experience<span className="text-primary">.</span></h2>
+        </div>
         <Timeline>
           {experiences.map((experience, index) => (
             <ExperienceCard key={index} {...experience} index={index} />
