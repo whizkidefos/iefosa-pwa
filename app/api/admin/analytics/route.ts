@@ -97,6 +97,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ daily, topPages, countries, devices, totals, realtime });
   } catch (error) {
     console.error('Analytics error:', error);
-    return NextResponse.json({ error: 'Failed to load analytics' }, { status: 500 });
+    const code = (error as { code?: number | string }).code;
+    const message =
+      code === 7 || code === 'PERMISSION_DENIED'
+        ? 'Analytics access denied — grant the service account Viewer on the GA4 property and enable the Google Analytics Data API.'
+        : code === 5 || code === 'NOT_FOUND'
+          ? 'GA4 property not found — check GA4_PROPERTY_ID is the numeric property ID.'
+          : code === 16 || code === 'UNAUTHENTICATED'
+            ? 'Analytics authentication failed — check the service-account credentials.'
+            : 'Failed to load analytics';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Loader2, Users, Eye, Timer, Activity } from 'lucide-react';
+import { Loader2, Users, Eye, Timer, Activity, BarChart3, CircleCheck } from 'lucide-react';
 import {
   AreaChart,
   Area,
@@ -49,7 +49,7 @@ interface AnalyticsData {
   realtime: GAReport;
 }
 
-const PIE_COLORS = ['#8b5cf6', '#06b6d4', '#f59e0b', '#10b981', '#f43f5e'];
+const PIE_COLORS = ['#f97316', '#fbbf24', '#a8a29e', '#fb7185', '#57534e'];
 
 function formatGaDate(d: string) {
   if (d.length !== 8) return d;
@@ -102,21 +102,25 @@ export function AnalyticsTab() {
   }
 
   if (error || !data) {
+    const notConfigured = error === 'GA4_PROPERTY_ID not configured';
     return (
       <Card>
-        <CardContent className="py-10 text-center text-muted-foreground">
-          {error === 'GA4_PROPERTY_ID not configured' ? (
-            <>
-              <p className="font-medium text-foreground mb-2">GA4 not configured</p>
-              <p className="text-sm max-w-md mx-auto">
-                Set <code>GA4_PROPERTY_ID</code> in your environment (GA → Admin → Property
-                settings → Property ID) and grant the Firebase service account Viewer access
-                on the GA4 property.
-              </p>
-            </>
-          ) : (
-            <p>{error || 'No analytics data'}</p>
-          )}
+        <CardContent className="py-12 text-center">
+          <BarChart3 className="h-10 w-10 mx-auto mb-4 text-muted-foreground/50" aria-hidden />
+          <p className="font-display text-lg font-bold mb-1">{notConfigured ? 'Analytics not configured' : 'Analytics unavailable'}</p>
+          <p className="text-sm text-muted-foreground max-w-lg mx-auto mb-6">{error || 'No analytics data returned.'}</p>
+          <ol className="text-left text-sm max-w-md mx-auto space-y-2">
+            {[
+              'Set GA4_PROPERTY_ID to the numeric property ID (GA4 → Admin → Property details) in your hosting environment, then redeploy.',
+              'In GA4 → Property access management, grant the Firebase service-account email Viewer access.',
+              'In Google Cloud, enable the Google Analytics Data API for the iefosa project.',
+            ].map((step, index) => (
+              <li key={step} className="flex gap-3">
+                <CircleCheck className="h-4 w-4 mt-0.5 shrink-0 text-primary" aria-hidden />
+                <span><span className="font-medium">{index + 1}. </span>{step}</span>
+              </li>
+            ))}
+          </ol>
         </CardContent>
       </Card>
     );
@@ -226,9 +230,9 @@ export function AnalyticsTab() {
               <YAxis fontSize={12} tickLine={false} width={36} />
               <Tooltip />
               <Legend />
-              <Area type="monotone" dataKey="users" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.15} />
-              <Area type="monotone" dataKey="sessions" stroke="#06b6d4" fill="#06b6d4" fillOpacity={0.15} />
-              <Area type="monotone" dataKey="views" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.1} />
+              <Area type="monotone" dataKey="users" stroke="#f97316" fill="#f97316" fillOpacity={0.15} />
+              <Area type="monotone" dataKey="sessions" stroke="#fbbf24" fill="#fbbf24" fillOpacity={0.15} />
+              <Area type="monotone" dataKey="views" stroke="#a8a29e" fill="#a8a29e" fillOpacity={0.1} />
             </AreaChart>
           </ResponsiveContainer>
         </CardContent>
@@ -252,7 +256,7 @@ export function AnalyticsTab() {
                   tickFormatter={(v: string) => (v.length > 20 ? `${v.slice(0, 20)}…` : v)}
                 />
                 <Tooltip />
-                <Bar dataKey="views" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="views" fill="#f97316" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

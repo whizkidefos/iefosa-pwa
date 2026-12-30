@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, LogOut, Plus, RefreshCw } from 'lucide-react';
+import { Loader2, LogOut, Plus, RefreshCw, FileText, FolderKanban, Inbox, Globe, LockKeyhole } from 'lucide-react';
 import { toast } from 'sonner';
 import { Post, Project, Message, MailDoc } from '@/lib/types';
 import { getAdminPosts, createAdminPost, updateAdminPost, deleteAdminPost, getAdminProjects, createAdminProject, updateAdminProject, deleteAdminProject, getAdminMessages, markAdminMessageRead, deleteAdminMessage, getAdminMail, uploadImage } from '@/lib/firebase/admin-client-services';
@@ -181,7 +181,13 @@ export default function AdminPage() {
   if (authLoading) return <main id="main-content" className="min-h-screen pt-32 flex justify-center"><Loader2 aria-label="Verifying session" className="h-8 w-8 animate-spin" /></main>;
   if (!user || user.isAnonymous) return (
     <main id="main-content" className="min-h-screen pt-32 px-4">
-      <Card className="max-w-md mx-auto"><CardHeader><CardTitle>Admin Sign In</CardTitle></CardHeader><CardContent>
+      <Card className="max-w-md mx-auto overflow-hidden">
+        <div className="h-1 bg-primary" aria-hidden />
+        <CardHeader>
+          <div className="flex items-center gap-2 text-primary mb-2"><LockKeyhole className="h-4 w-4" aria-hidden /><span className="text-xs font-semibold uppercase tracking-[0.2em]">Restricted area</span></div>
+          <CardTitle className="font-display text-2xl">Admin Sign In</CardTitle>
+        </CardHeader>
+        <CardContent>
         {authError && <p role="alert" className="text-sm text-destructive mb-4">{authError}</p>}
         <form onSubmit={handleLogin} className="space-y-4">
           <div><Label htmlFor="admin-email">Email</Label><Input id="admin-email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></div>
@@ -191,39 +197,50 @@ export default function AdminPage() {
       </CardContent></Card>
     </main>
   );
-  if (!isAdmin) return <main id="main-content" className="min-h-screen pt-32 text-center space-y-4"><h1 className="text-2xl">Admin access required</h1><p>This account does not have an admin claim.</p><Button onClick={() => void logout().catch(() => toast.error('Unable to sign out'))}>Sign Out</Button></main>;
+  if (!isAdmin) return <main id="main-content" className="min-h-screen pt-32 text-center space-y-4"><h1 className="font-display text-2xl font-bold">Admin access required</h1><p className="text-muted-foreground">This account does not have an admin claim.</p><Button onClick={() => void logout().catch(() => toast.error('Unable to sign out'))}>Sign Out</Button></main>;
 
   return (
     <main id="main-content" className="min-h-screen pt-24 pb-12 px-4">
       <div className="max-w-7xl mx-auto space-y-8">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div><h1 className="text-3xl font-bold">Admin Command Center</h1><p className="text-sm text-muted-foreground">{user.email}</p></div>
-          <div className="flex gap-2"><Button variant="outline" onClick={() => void loadData()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button><Button variant="outline" onClick={() => void logout().catch(() => toast.error('Unable to sign out'))}><LogOut className="mr-2 h-4 w-4" />Sign Out</Button></div>
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary mb-2">Command Center</p>
+            <h1 className="font-display text-4xl sm:text-5xl font-black tracking-tight">Dashboard</h1>
+            <p className="mt-2 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />{user.email}</p>
+          </div>
+          <div className="flex gap-2"><Button variant="outline" onClick={() => void loadData()} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button><Button variant="outline" onClick={() => void logout().catch(() => toast.error('Unable to sign out'))}><LogOut className="mr-2 h-4 w-4" />Sign Out</Button></div>
         </header>
         {loadError && <p role="alert" className="rounded-lg border border-destructive p-4 text-destructive">{loadError}</p>}
-        {loading && <p role="status" className="text-sm">Refreshing content…</p>}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[['Posts', posts.length], ['Published', posts.filter((post) => post.published).length], ['Projects', projects.length], ['Unread messages', messages.filter((message) => !message.read).length]].map(([label, value]) => <Card key={label}><CardHeader className="pb-2"><CardTitle className="text-sm">{label}</CardTitle></CardHeader><CardContent className="text-3xl font-bold">{value}</CardContent></Card>)}
+          {[
+            { label: 'Posts', value: posts.length, icon: FileText, hint: `${posts.filter((post) => post.published).length} published` },
+            { label: 'Projects', value: projects.length, icon: FolderKanban, hint: `${projects.filter((project) => project.featured).length} featured` },
+            { label: 'Unread messages', value: messages.filter((message) => !message.read).length, icon: Inbox, hint: `${messages.length} total`, highlight: messages.some((message) => !message.read) },
+            { label: 'Live site', value: 'iefosa.me', icon: Globe, hint: 'Content syncs on save', small: true },
+          ].map((stat) => <Card key={stat.label} className={stat.highlight ? 'border-primary/50' : ''}>
+            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0"><CardTitle className="text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">{stat.label}</CardTitle><stat.icon className={`h-4 w-4 ${stat.highlight ? 'text-primary' : 'text-muted-foreground'}`} aria-hidden /></CardHeader>
+            <CardContent><p className={`font-display font-black ${stat.small ? 'text-2xl' : 'text-4xl'}`}>{stat.value}</p><p className="mt-1 text-xs text-muted-foreground">{stat.hint}</p></CardContent>
+          </Card>)}
         </div>
         <Tabs defaultValue="blog">
-          <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="blog">Blog</TabsTrigger><TabsTrigger value="projects">Projects</TabsTrigger><TabsTrigger value="messages">Messages</TabsTrigger><TabsTrigger value="mail">Mail Log</TabsTrigger><TabsTrigger value="analytics">Analytics</TabsTrigger></TabsList>
+          <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="blog">Blog{posts.length ? ` (${posts.length})` : ''}</TabsTrigger><TabsTrigger value="projects">Projects{projects.length ? ` (${projects.length})` : ''}</TabsTrigger><TabsTrigger value="messages">Messages{messages.filter((m) => !m.read).length ? ` (${messages.filter((m) => !m.read).length})` : ''}</TabsTrigger><TabsTrigger value="mail">Mail Log</TabsTrigger><TabsTrigger value="analytics">Analytics</TabsTrigger></TabsList>
           <TabsContent value="blog" className="space-y-4">
             <div className="flex justify-end"><Button onClick={() => openPost()}><Plus className="mr-2 h-4 w-4" />Add Post</Button></div>
             <Card><Table><TableHeader><TableRow><TableHead>Title</TableHead><TableHead>URL</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
               {posts.map((post) => <TableRow key={post.id}><TableCell>{post.title}</TableCell><TableCell>{post.slug}</TableCell><TableCell><Badge variant={post.published ? 'default' : 'secondary'}>{post.published ? 'Published' : 'Draft'}</Badge></TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => openPost(post)}>Edit<span className="sr-only"> {post.title}</span></Button>{post.published && <Button variant="outline" size="sm" asChild><Link href={`/blog/${post.slug}`} target="_blank" rel="noopener noreferrer">View<span className="sr-only"> {post.title}</span></Link></Button>}<Button variant="destructive" size="sm" disabled={saving} onClick={() => void remove('post', post.id!)}>Delete<span className="sr-only"> {post.title}</span></Button></TableCell></TableRow>)}
-              {!posts.length && <TableRow><TableCell colSpan={4}>No posts loaded. Add a draft to get started.</TableCell></TableRow>}
+              {!posts.length && <TableRow><TableCell colSpan={4} className="py-10 text-center"><FileText className="h-8 w-8 mx-auto mb-2 text-muted-foreground/40" aria-hidden /><p className="text-sm text-muted-foreground">No posts yet. Add a draft to get started.</p></TableCell></TableRow>}
             </TableBody></Table></Card>
           </TabsContent>
           <TabsContent value="projects" className="space-y-4">
             <div className="flex justify-end"><Button onClick={() => openProject()}><Plus className="mr-2 h-4 w-4" />Add Project</Button></div>
             <Card><Table><TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Order</TableHead><TableHead>Featured</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
               {projects.map((project) => <TableRow key={project.id}><TableCell>{project.title}</TableCell><TableCell>{project.order}</TableCell><TableCell>{project.featured ? 'Yes' : 'No'}</TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => openProject(project)}>Edit<span className="sr-only"> {project.title}</span></Button>{(project.slug || project.title) && <Button variant="outline" size="sm" asChild><Link href={`/projects/${project.slug || slugify(project.title)}`} target="_blank" rel="noopener noreferrer">View<span className="sr-only"> {project.title}</span></Link></Button>}<Button variant="destructive" size="sm" disabled={saving} onClick={() => void remove('project', project.id!)}>Delete<span className="sr-only"> {project.title}</span></Button></TableCell></TableRow>)}
-              {!projects.length && <TableRow><TableCell colSpan={4}>No projects loaded. Add one and mark it featured to show it on the homepage.</TableCell></TableRow>}
+              {!projects.length && <TableRow><TableCell colSpan={4} className="py-10 text-center"><FolderKanban className="h-8 w-8 mx-auto mb-2 text-muted-foreground/40" aria-hidden /><p className="text-sm text-muted-foreground">No projects yet. Add one and mark it featured to show it on the homepage.</p></TableCell></TableRow>}
             </TableBody></Table></Card>
           </TabsContent>
           <TabsContent value="messages"><Card><Table><TableHeader><TableRow><TableHead>From</TableHead><TableHead>Message</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
-            {messages.map((message) => <TableRow key={message.id}><TableCell><p>{message.name}</p><p className="text-xs text-muted-foreground">{message.email}</p></TableCell><TableCell className="max-w-xs truncate">{message.message}</TableCell><TableCell>{message.replied ? 'Reply queued' : message.read ? 'Read' : 'Unread'}</TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => void markRead(message)}>Read<span className="sr-only"> message from {message.name}</span></Button><Button variant="outline" size="sm" onClick={() => setReplyTarget(message)}>Reply<span className="sr-only"> to {message.name}</span></Button></TableCell></TableRow>)}
-            {!messages.length && <TableRow><TableCell colSpan={4}>No messages loaded.</TableCell></TableRow>}
+            {messages.map((message) => <TableRow key={message.id}><TableCell><p>{message.name}</p><p className="text-xs text-muted-foreground">{message.email}</p></TableCell><TableCell className="max-w-xs truncate">{message.message}</TableCell><TableCell><Badge variant={message.replied ? 'outline' : message.read ? 'secondary' : 'default'}>{message.replied ? 'Reply queued' : message.read ? 'Read' : 'Unread'}</Badge></TableCell><TableCell className="space-x-2 whitespace-nowrap"><Button variant="outline" size="sm" onClick={() => void markRead(message)}>Read<span className="sr-only"> message from {message.name}</span></Button><Button variant="outline" size="sm" onClick={() => setReplyTarget(message)}>Reply<span className="sr-only"> to {message.name}</span></Button></TableCell></TableRow>)}
+            {!messages.length && <TableRow><TableCell colSpan={4} className="py-10 text-center"><Inbox className="h-8 w-8 mx-auto mb-2 text-muted-foreground/40" aria-hidden /><p className="text-sm text-muted-foreground">No messages yet. Contact-form submissions appear here.</p></TableCell></TableRow>}
           </TableBody></Table></Card></TabsContent>
           <TabsContent value="mail"><p className="text-sm text-muted-foreground mb-4">Latest 100 queued emails. Refresh to check delivery progress.</p><MailLogTab mail={mail} /></TabsContent>
           <TabsContent value="analytics"><AnalyticsTab /></TabsContent>
