@@ -6,57 +6,54 @@ import { Float } from '@react-three/drei';
 import { useTheme } from 'next-themes';
 import * as THREE from 'three';
 
-// Orbital rings around an ember core — engineered "systems" feel.
+// The slashed-diamond mark as a monolith: a charcoal plate cut by an ember
+// slash, lit with a warm rim — slow, sculptural, editorial.
 export function FloatingMolecule() {
-  const ringsRef = useRef<THREE.Group>(null);
-  const coreRef = useRef<THREE.Mesh>(null);
+  const groupRef = useRef<THREE.Group>(null);
+  const slashRef = useRef<THREE.MeshStandardMaterial>(null);
   const { theme } = useTheme();
 
   const ember = theme === 'dark' ? '#ff4d1c' : '#d93a0e';
-  const paper = theme === 'dark' ? '#e8e0d4' : '#3d332a';
+  const plate = theme === 'dark' ? '#1b1713' : '#e5ded4';
 
   useFrame((state) => {
     const time = state.clock.getElapsedTime();
-    if (ringsRef.current) {
-      ringsRef.current.rotation.y = time * 0.08;
-      ringsRef.current.rotation.x = Math.PI / 6;
+    if (groupRef.current) {
+      groupRef.current.rotation.y = time * 0.06;
+      groupRef.current.rotation.z = Math.PI / 4 + Math.sin(time * 0.15) * 0.02;
     }
-    if (coreRef.current) {
-      const pulse = 1 + Math.sin(time * 0.8) * 0.02;
-      coreRef.current.scale.setScalar(pulse);
+    if (slashRef.current) {
+      // Ember breathes — a slow fade rather than a pulse
+      slashRef.current.emissiveIntensity = 0.9 + Math.sin(time * 0.5) * 0.25;
     }
   });
 
   return (
     <>
-      <ambientLight intensity={0.5} />
-      <pointLight position={[6, 6, 6]} intensity={0.4} />
-      <Float speed={1.2} rotationIntensity={0.15} floatIntensity={0.5}>
-        <group>
-          {/* Ember core */}
-          <mesh ref={coreRef}>
-            <icosahedronGeometry args={[0.45, 1]} />
-            <meshStandardMaterial color={ember} emissive={ember} emissiveIntensity={0.2} roughness={0.35} metalness={0.6} transparent opacity={0.85} />
+      <ambientLight intensity={0.25} />
+      {/* Cold key from the left, warm rim from behind-right */}
+      <directionalLight position={[-5, 4, 4]} intensity={0.35} color={theme === 'dark' ? '#efe6da' : '#8a7d6e'} />
+      <pointLight position={[4, -2, -3]} intensity={2} color={ember} />
+
+      <Float speed={1} rotationIntensity={0.1} floatIntensity={0.4}>
+        <group ref={groupRef} rotation={[0.15, 0, Math.PI / 4]} position={[1.6, 0, 0]}>
+          {/* Diamond plate — a flattened octahedron reads as a raised lozenge */}
+          <mesh scale={[1, 1, 0.22]}>
+            <octahedronGeometry args={[1.9, 0]} />
+            <meshStandardMaterial color={plate} roughness={0.35} metalness={0.85} />
           </mesh>
-          {/* Tilted orbital rings */}
-          <group ref={ringsRef}>
-            {[1.3, 1.7, 2.1].map((radius, i) => (
-              <mesh key={i} rotation={[Math.PI / 2 + i * 0.25, 0, i * 0.4]}>
-                <torusGeometry args={[radius, 0.008, 8, 96]} />
-                <meshBasicMaterial color={i === 1 ? ember : paper} transparent opacity={i === 1 ? 0.35 : 0.15} />
-              </mesh>
-            ))}
-            {/* Nodes riding the outer ring */}
-            {[0, 1, 2].map((i) => {
-              const angle = (i / 3) * Math.PI * 2;
-              return (
-                <mesh key={`node-${i}`} position={[Math.cos(angle) * 2.1, 0, Math.sin(angle) * 2.1]}>
-                  <sphereGeometry args={[0.045, 12, 12]} />
-                  <meshBasicMaterial color={ember} transparent opacity={0.5} />
-                </mesh>
-              );
-            })}
-          </group>
+          {/* The slash — a thin ember bar through the plate */}
+          <mesh rotation={[0, 0, -0.42]} position={[0.05, 0, 0.3]}>
+            <boxGeometry args={[0.16, 3.4, 0.1]} />
+            <meshStandardMaterial
+              ref={slashRef}
+              color={ember}
+              emissive={ember}
+              emissiveIntensity={0.9}
+              roughness={0.4}
+              metalness={0.2}
+            />
+          </mesh>
         </group>
       </Float>
     </>
