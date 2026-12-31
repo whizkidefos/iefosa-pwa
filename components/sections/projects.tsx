@@ -5,7 +5,7 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { getAllProjects } from '@/lib/firebase/admin-services';
 
 export default async function Projects() {
-  const projects = (await getAllProjects()).filter((project) => project.featured).slice(0, 3);
+  const projects = (await getAllProjects()).filter((project) => project.featured).slice(0, 6);
   return (
     <section className="border-t border-border/70 px-4 py-24 md:px-8">
       <div className="mx-auto max-w-7xl">

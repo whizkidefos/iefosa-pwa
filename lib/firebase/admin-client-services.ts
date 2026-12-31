@@ -2,7 +2,6 @@ import {
   collection,
   query,
   getDocs,
-  writeBatch,
   doc,
   updateDoc,
   deleteDoc,
@@ -74,37 +73,57 @@ export async function getAdminProjects(): Promise<Project[]> {
   return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Project));
 }
 
+const projectsByOrder = () => query(projectsCol, orderBy('order', 'asc'));
+
+// `order` is a positional index: inserting at N shifts siblings from N onward.
 export async function createAdminProject(data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) {
   const parsed = projectSchema.parse(data);
   const existing = await getDocs(query(projectsCol, where('slug', '==', parsed.slug), limit(1)));
   if (!existing.empty) throw new Error('A project with this slug already exists');
   const projectRef = doc(projectsCol);
-  const batch = writeBatch(db);
-  const timestamp = now();
-  batch.set(projectRef, { ...parsed, createdAt: timestamp, updatedAt: timestamp });
-  writePublicRevision(batch);
-  await batch.commit();
+  const snap = await getDocs(projectsByOrder());
+  await runTransaction(db, async (transaction) => {
+    const index = Math.max(0, Math.min(parsed.order, snap.docs.length));
+    snap.docs.forEach((d, i) => {
+      const shifted = i >= index ? i + 1 : i;
+      if (d.data().order !== shifted) transaction.update(d.ref, { order: shifted, updatedAt: now() });
+    });
+    const timestamp = now();
+    transaction.set(projectRef, { ...parsed, order: index, createdAt: timestamp, updatedAt: timestamp });
+    writePublicRevision(transaction);
+  });
   return projectRef.id;
 }
 
 export async function updateAdminProject(id: string, data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) {
   const parsed = projectSchema.parse(data);
   const projectRef = doc(projectsCol, id);
+  const snap = await getDocs(projectsByOrder());
   await runTransaction(db, async (transaction) => {
     const existing = await transaction.get(projectRef);
     if (!existing.exists()) throw new Error('This project no longer exists');
     const existingSlug = existing.data().slug || slugify(existing.data().title || '');
     if (existingSlug !== parsed.slug) throw new Error('Published URLs are stable: create a new project to use a different slug');
-    transaction.update(projectRef, { ...parsed, updatedAt: now() });
+    const others = snap.docs.filter((d) => d.id !== id);
+    const index = Math.max(0, Math.min(parsed.order, others.length));
+    others.splice(index, 0, existing);
+    others.forEach((d, i) => {
+      if (d.id !== id && d.data().order !== i) transaction.update(d.ref, { order: i, updatedAt: now() });
+    });
+    transaction.update(projectRef, { ...parsed, order: index, updatedAt: now() });
     writePublicRevision(transaction);
   });
 }
 
 export async function deleteAdminProject(id: string) {
-  const batch = writeBatch(db);
-  batch.delete(doc(projectsCol, id));
-  writePublicRevision(batch);
-  await batch.commit();
+  const snap = await getDocs(projectsByOrder());
+  await runTransaction(db, async (transaction) => {
+    snap.docs.filter((d) => d.id !== id).forEach((d, i) => {
+      if (d.data().order !== i) transaction.update(d.ref, { order: i, updatedAt: now() });
+    });
+    transaction.delete(doc(projectsCol, id));
+    writePublicRevision(transaction);
+  });
 }
 
 // Messages

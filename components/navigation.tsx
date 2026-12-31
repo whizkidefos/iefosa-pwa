@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Moon, Sun, Menu, X, ArrowUpRight } from 'lucide-react';
+import { Moon, Sun, ArrowUpRight } from 'lucide-react';
 import { Button } from './ui/button';
 import { Logo } from './ui/logo';
 import { cn } from '@/lib/utils';
@@ -33,7 +33,7 @@ export default function Navigation() {
 
   return (
     <nav className="fixed inset-x-0 top-0 z-50 border-b border-border/60 bg-background/70 backdrop-blur-md">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto flex h-16 items-center justify-between px-3 sm:px-6 lg:px-8">
         <Link href="/" aria-label="Efosa — home" className="transition-opacity hover:opacity-80">
           <Logo />
         </Link>
@@ -71,7 +71,11 @@ export default function Navigation() {
             aria-controls="mobile-navigation"
             onClick={() => setIsOpen(!isOpen)}
           >
-            {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            <span className="relative block h-4 w-7" aria-hidden>
+              <span className={cn('absolute left-0 top-0 h-0.5 w-7 rounded-full bg-current transition-all duration-200', isOpen && 'top-1/2 -translate-y-1/2 rotate-45')} />
+              <span className={cn('absolute left-0 top-1/2 h-0.5 w-7 -translate-y-1/2 rounded-full bg-current transition-all duration-200', isOpen && 'opacity-0')} />
+              <span className={cn('absolute left-0 bottom-0 h-0.5 w-7 rounded-full bg-current transition-all duration-200', isOpen && 'top-1/2 -translate-y-1/2 -rotate-45')} />
+            </span>
           </Button>
         </div>
       </div>
@@ -86,7 +90,7 @@ export default function Navigation() {
             className="overflow-hidden border-t border-border/60 bg-background md:hidden"
             id="mobile-navigation"
           >
-            <div className="space-y-1 px-4 py-4">
+            <div className="space-y-1 px-3 py-4">
               {menuItems.map((item) => (
                 <Link
                   key={item.name}
