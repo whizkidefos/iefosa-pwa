@@ -39,6 +39,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /adminMeta/{docId} {
+      allow read, write: if isAdmin();
+    }
+
     match /postReactions/{postId} {
       allow read: if true;
       allow write: if false;

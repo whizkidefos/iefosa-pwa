@@ -2,6 +2,7 @@ import {
   collection,
   query,
   getDocs,
+  getDoc,
   doc,
   updateDoc,
   deleteDoc,
@@ -9,6 +10,8 @@ import {
   where,
   limit,
   runTransaction,
+  type Transaction,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
@@ -74,17 +77,43 @@ export async function getAdminProjects(): Promise<Project[]> {
 }
 
 const projectsByOrder = () => query(projectsCol, orderBy('order', 'asc'));
+const orderMetaRef = doc(db, 'adminMeta', 'projectOrder');
+
+class OrderConflictError extends Error {
+  constructor() { super('PROJECT_ORDER_CHANGED'); }
+}
 
 // `order` is a positional index: inserting at N shifts siblings from N onward.
+// An adminMeta/projectOrder version doc serializes reorders: the transaction
+// fails if the list changed after our snapshot, and we retry with fresh data.
+async function withOrderedProjects<T>(fn: (transaction: Transaction, docs: QueryDocumentSnapshot[]) => T | Promise<T>, attempts = 4): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const [snap, meta] = await Promise.all([getDocs(projectsByOrder()), getDoc(orderMetaRef)]);
+    const seenVersion = meta.exists() ? meta.data().version || 0 : 0;
+    try {
+      return await runTransaction(db, async (transaction) => {
+        const current = await transaction.get(orderMetaRef);
+        const version = current.exists() ? current.data().version || 0 : 0;
+        if (version !== seenVersion) throw new OrderConflictError();
+        const result = await fn(transaction, snap.docs);
+        transaction.set(orderMetaRef, { version: version + 1, updatedAt: now() });
+        return result;
+      });
+    } catch (error) {
+      if (error instanceof OrderConflictError && attempt < attempts - 1) continue;
+      throw error;
+    }
+  }
+}
+
 export async function createAdminProject(data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) {
   const parsed = projectSchema.parse(data);
   const existing = await getDocs(query(projectsCol, where('slug', '==', parsed.slug), limit(1)));
   if (!existing.empty) throw new Error('A project with this slug already exists');
   const projectRef = doc(projectsCol);
-  const snap = await getDocs(projectsByOrder());
-  await runTransaction(db, async (transaction) => {
-    const index = Math.max(0, Math.min(parsed.order, snap.docs.length));
-    snap.docs.forEach((d, i) => {
+  await withOrderedProjects((transaction, docs) => {
+    const index = Math.max(0, Math.min(parsed.order, docs.length));
+    docs.forEach((d, i) => {
       const shifted = i >= index ? i + 1 : i;
       if (d.data().order !== shifted) transaction.update(d.ref, { order: shifted, updatedAt: now() });
     });
@@ -98,13 +127,12 @@ export async function createAdminProject(data: Omit<Project, 'id' | 'createdAt' 
 export async function updateAdminProject(id: string, data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) {
   const parsed = projectSchema.parse(data);
   const projectRef = doc(projectsCol, id);
-  const snap = await getDocs(projectsByOrder());
-  await runTransaction(db, async (transaction) => {
+  await withOrderedProjects(async (transaction, docs) => {
     const existing = await transaction.get(projectRef);
     if (!existing.exists()) throw new Error('This project no longer exists');
     const existingSlug = existing.data().slug || slugify(existing.data().title || '');
     if (existingSlug !== parsed.slug) throw new Error('Published URLs are stable: create a new project to use a different slug');
-    const others = snap.docs.filter((d) => d.id !== id);
+    const others = docs.filter((d) => d.id !== id);
     const index = Math.max(0, Math.min(parsed.order, others.length));
     others.splice(index, 0, existing);
     others.forEach((d, i) => {
@@ -116,9 +144,8 @@ export async function updateAdminProject(id: string, data: Omit<Project, 'id' | 
 }
 
 export async function deleteAdminProject(id: string) {
-  const snap = await getDocs(projectsByOrder());
-  await runTransaction(db, async (transaction) => {
-    snap.docs.filter((d) => d.id !== id).forEach((d, i) => {
+  await withOrderedProjects((transaction, docs) => {
+    docs.filter((d) => d.id !== id).forEach((d, i) => {
       if (d.data().order !== i) transaction.update(d.ref, { order: i, updatedAt: now() });
     });
     transaction.delete(doc(projectsCol, id));
